@@ -61,7 +61,7 @@ def save_note(
         return service.save_note(db, user, document_id)
     except LookupError as e:
         raise HTTPException(404, str(e))
-    except service.NotionError as e:
+    except service.NoteError as e:
         raise HTTPException(400, str(e))
     except NotionError as e:
         raise _to_http(e)

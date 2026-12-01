@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from pathlib import Path
 
 from app.auth import service as auth_service
 from app.auth.models import User
@@ -41,7 +42,7 @@ def get_status(user: User) -> ConnectionStatus:
         status.connected = True
 
         if not user.notion_parent_page_id:
-            status.message = "노트를 저장할 페이지를 선택해 주세요."
+            status.message = "노트를 저장할 부모 페이지를 선택해 주세요."
             return status
         try:
             page = client.find_page(user.notion_parent_page_id)
@@ -103,9 +104,9 @@ def save_note(db: Session, user: User, document_id: int) -> SaveResult:
     if subject is None:
         raise LookupError("과목을 찾을 수 없습니다.")
     if not user.notion_parent_page_id:
-        raise NoteError("노트를 저장할 페이지를 먼저 선택해 주세요.")
+        raise NoteError("노트를 저장할 부모 페이지를 먼저 선택해 주세요.")
 
-    title = not(doc.filename)
+    title = Path(doc.filename).stem if doc.filename else "제목 없음"
     blocks = build_note_blocks(summary.overview, summary.sections, summary.terms)
 
     with _client(user) as client:

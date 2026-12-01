@@ -28,7 +28,7 @@ def rich_text(text: str, bold: bool = False) -> list[dict]:
     for part in split_text(text):
         item: dict = {"type": "text", "text": {"content": part}}
         if bold:
-            item["annotations"] = {"bold": "True"}
+            item["annotations"] = {"bold": True}
         items.append(item)
     return items
 

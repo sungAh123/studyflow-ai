@@ -17,7 +17,7 @@ class ConnectionStatus(BaseModel):
 
 
 class ParentSelect(BaseModel):
-    page_id: str = Field(min_length=1, max_lenghth=64)
+    page_id: str = Field(min_length=1, max_length=64)
 
 
 class SaveResult(BaseModel):

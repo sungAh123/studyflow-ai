@@ -27,13 +27,24 @@ class NotionNotFoundError(NotionError):
 
 
 def _title_prop(title: str) -> dict:
-    return {"title": [{"type": "text", "text": {"content": title}}]}
+    return {
+        "title": {
+            "title": [
+                {
+                    "type": "text",
+                    "text": {
+                        "content": title
+                    }
+                }
+            ]
+        }
+    }
 
 
 def _page_title(page: dict) -> str:
     for prop in page.get("properties", {}).values():
         if prop.get("type") == "title":
-            text = "".join(t.get("plan_text", "") for t in prop.get("title", []))
+            text = "".join(t.get("plain_text", "") for t in prop.get("title", []))
             return text or "(제목 없음)"
     return "(제목 없음)"
 
@@ -111,13 +122,15 @@ class NotionClient:
             raise NotionError("Notion 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.")
         if res.status_code >= 500:
             raise NotionError("Notion 서버 오류입니다. 잠시 후 다시 시도해 주세요.")
-        raise NotionError(f"Notion이 요청을 거부했습니다." ({code or res.status_code}))
+        raise NotionError(
+            f"Notion이 요청을 거부했습니다. ({code or res.status_code})"
+        )
 
     # --- 연결 확인 / 페이지 검색 ---
 
     def me(self) -> dict:
         """토큰이 유효한지 확인한다. 유효하면 통합(봇) 정보를 돌려준다."""
-        return self._request("GET", "/user/me")
+        return self._request("GET", "/users/me")
 
     def search_pages(self, query: str = "", limit: int = 50) -> list[dict]:
         """통합이 접근할 수 있는(=사용자가 공유한) 페이지 목록. 최근 수정 순."""
@@ -138,7 +151,11 @@ class NotionClient:
                 if page.get("archived") or page.get("in_trash"):
                     continue
                 results.append(
-                    {"id": page["id"], "title": _page_title(page), "url":page.url("url")}
+                    {
+                        "id": page["id"], 
+                        "title": _page_title(page), 
+                        "url":page.get("url", "")
+                    }
                 )
             if not data.get("has_more"):
                 break
@@ -148,7 +165,7 @@ class NotionClient:
     # --- page ---
 
     def get_page(self, page_id: str) -> dict:
-        return self._request("GET", f"/page/{page_id}")
+        return self._request("GET", f"/pages/{page_id}")
 
     def find_page(self, page_id: str) -> bool:
         """페이지가 있고 삭제(휴지통)되지 않았으면 페이지 정보를, 아니면 None 반환"""
