@@ -165,7 +165,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
   }
 
   return (
-<section>
+    <section>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
       {notice && (
         <p style={{ color: "green" }}>
@@ -213,14 +213,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
                 <>
                   <button onClick={() => view(d.id)}>텍스트 보기</button>{" "}
                   <button onClick={() => summarize(d.id)}>
-                    {d.status === "done" && (
-                      <>
-                        <button onClick={() => viewSummary(d.id)}>요약 보기</button>{" "}
-                        <button onClick={() => saveToNotion(d.id)} disabled={savingId !== null}>
-                          {savingId === d.id ? "저장 중..." : "Notion에 저장"}
-                        </button>{" "}
-                      </>
-                    )}
+                    {d.status === "done" ? "다시 요약" : "요약하기"}
                   </button>{" "}
                 </>
               )}
@@ -237,6 +230,9 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
               {d.status === "done" && (
                 <>
                   <button onClick={() => viewSummary(d.id)}>요약 보기</button>{" "}
+                  <button onClick={() => saveToNotion(d.id)} disabled={savingId !== null}>
+                    {savingId === d.id ? "저장 중..." : "Notion에 저장"}
+                  </button>{" "}
                 </>
               )}
               <button onClick={() => remove(d.id)} disabled={busy}>삭제</button>
