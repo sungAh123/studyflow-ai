@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { api, ApiError } from "./api";
-import type { DocStatus, DocumentDetail, DocumentItem, Subject, SummaryResult } from "./types";
+import type { DocStatus, DocumentDetail, DocumentItem, Subject, SummaryResult, SaveResult } from "./types";
 
 const STATUS_LABEL: Record<DocStatus, string> = {
   uploaded: "업로드됨",
@@ -27,6 +27,8 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
   const [error, setError] = useState("");
   const [summary, setSummary] = useState<SummaryResult | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const [notice, setNotice] = useState<{text: String; url: string | null} | null>(null);
 
   const handleError = (e: unknown) => {
     if (e instanceof ApiError && e.status === 401) {
@@ -144,9 +146,33 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
     }
   };
 
+  const saveToNotion = async (id: number) => {
+    setError("");
+    setNotice(null);
+    setSavingId(id);
+
+    try {
+      const r = await api<SaveResult>(`/notion/documents/%{id}`, {method: "POST"});
+      setNotice({
+        text: r.updated ? "Notion 노트를 갱신했습니다." : "Notion에 저장했습니다.",
+        url: r.note_url,
+      });
+    } catch (e) {
+      handleError(e);
+    } finally {
+      setSavingId(null);
+    }
+  }
+
   return (
 <section>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
+      {notice && (
+        <p style={{ color: "green" }}>
+          {notice.text}{" "}
+          {notice.url && <a href={notice.url} target="_blank" rel="noreferrer">Notion에서 열기</a>}
+        </p>
+      )}
 
       <h2>강의 자료 업로드</h2>
       {subjects.length === 0 ? (
@@ -187,7 +213,14 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
                 <>
                   <button onClick={() => view(d.id)}>텍스트 보기</button>{" "}
                   <button onClick={() => summarize(d.id)}>
-                    {d.status === "done" ? "다시 요약" : "요약하기"}
+                    {d.status === "done" && (
+                      <>
+                        <button onClick={() => viewSummary(d.id)}>요약 보기</button>{" "}
+                        <button onClick={() => saveToNotion(d.id)} disabled={savingId !== null}>
+                          {savingId === d.id ? "저장 중..." : "Notion에 저장"}
+                        </button>{" "}
+                      </>
+                    )}
                   </button>{" "}
                 </>
               )}

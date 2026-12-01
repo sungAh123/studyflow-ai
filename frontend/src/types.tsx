@@ -54,3 +54,25 @@ export interface SummaryResult {
   terms: { term: string; definition: string }[];
   created_at: string;
 }
+
+export interface NotionStatus {
+  connected: boolean;
+  workspace_name: string | null;
+  parent_page_id: string | null;
+  parent_page_title: string | null;
+  parent_ok: boolean;
+  message: string | null;
+}
+
+export interface NotionPage {
+  id: string;
+  title: string;
+  url: string | null;
+}
+
+export interface SaveResult {
+  note_page_id: string;
+  note_url: string | null;
+  subject_page_id: string;
+  updated: boolean;
+}

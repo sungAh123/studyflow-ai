@@ -4,8 +4,9 @@ import DocumentsPage from "./DocumentsPage";
 import LoginPage from "./LoginPage";
 import TimetablePage from "./TimetablePage";
 import type { User } from "./types";
+import NotionPage from "./NotionPage";
 
-type Tab = "timetable" | "documents";
+type Tab = "timetable" | "documents" | "notion";
  
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -47,13 +48,14 @@ export default function App() {
         <button onClick={() => setTab("documents")} disabled={tab === "documents"}>
           강의 자료
         </button>
+        <button onClick={() => setTab("notion")} disabled={tab === "notion"}>
+          Notion
+        </button>
       </nav>
       
-      {tab === "timetable" ? (
-        <TimetablePage onUnauthorized={onUnauthorized} />
-      ) : (
-        <DocumentsPage onUnauthorized={onUnauthorized} />
-      )}
+      {tab === "timetable" && <TimetablePage onUnauthorized={onUnauthorized} />}
+      {tab === "documents" && <DocumentsPage onUnauthorized={onUnauthorized} />}
+      {tab === "notion" && <NotionPage onUnauthorized={onUnauthorized} />}
     </main>
   );
 }
