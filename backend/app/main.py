@@ -13,6 +13,7 @@ from app.documents import models as document_models, service as documents_servic
 from app.documents.router import router as documents_router
 from app.summaries import models as summary_models  # noqa: F401  (테이블 등록)
 from app.summaries.router import router as summaries_router
+from app.notion.router import router as notion_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -43,6 +44,7 @@ app.include_router(auth_router)
 app.include_router(subject_router)
 app.include_router(documents_router)
 app.include_router(summaries_router)
+app.include_router(notion_router)
 
 @app.get("/api/health")
 def health():
