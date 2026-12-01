@@ -152,7 +152,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
     setSavingId(id);
 
     try {
-      const r = await api<SaveResult>(`/notion/documents/%{id}`, {method: "POST"});
+      const r = await api<SaveResult>(`/notion/documents/${id}`, {method: "POST"});
       setNotice({
         text: r.updated ? "Notion 노트를 갱신했습니다." : "Notion에 저장했습니다.",
         url: r.note_url,
