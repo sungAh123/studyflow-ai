@@ -204,3 +204,21 @@ def extract_in_process(monkeypatch):
     from app.documents import extractor
 
     monkeypatch.setattr("app.documents.service._extract", extractor.extract_pages)
+
+
+@pytest.fixture
+def fake_notion(monkeypatch):
+    """Notion 서버만 메모리 가짜로 바꾼다. 실제 NotionClient·서비스·라우터는 그대로 거친다."""
+    import httpx
+
+    from app.notion.client import NotionClient as RealClient
+    from tests.fake_notion import FakeNotion
+
+    fake = FakeNotion()
+
+    def factory(token):
+        fake.tokens_seen.append(token)
+        return RealClient(token, transport=httpx.MockTransport(fake.handler))
+
+    monkeypatch.setattr("app.notion.service.NotionClient", factory)
+    return fake
