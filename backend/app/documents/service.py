@@ -1,16 +1,10 @@
 import logging
 import uuid
-import multiprocessing
 from pathlib import Path
-import os
-import signal
 
 from fastapi import UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from concurrent.futures import ProcessPoolExecutor
-from concurrent.futures import TimeoutError as FutureTimeoutError
-from concurrent.futures.process import BrokenProcessPool
 
 from app.core.config import MAX_UPLOAD_MB, EXTRACT_TIMEOUT
 from app.core.db import SessionLocal
@@ -21,10 +15,6 @@ from . import extractor
 from .models import DocStatus, Document
 
 logger = logging.getLogger("uvicorn.error")
-_pool = ProcessPoolExecutor(
-    max_workers=1,
-    mp_context=multiprocessing.get_context("spawn"),
-)
 
 UPLOAD_ROOT = Path("data/uploads")
 MAX_BYTES = MAX_UPLOAD_MB * 1024 * 1024
@@ -140,35 +130,6 @@ def recover_interrupted(db: Session) -> int:
     return len(rows)
 
 
-def _new_pool() -> ProcessPoolExecutor:
-    return ProcessPoolExecutor(
-        max_workers=1,
-        mp_context=multiprocessing.get_context("spawn"),
-    )
-
-
-def _extract(path: str) -> list[str]:
-    global _pool
-    try:
-        return _pool.submit(extractor.extract_pages, path).result(timeout=EXTRACT_TIMEOUT)
-    except FutureTimeoutError:
-        # 멈춘 워커는 취소할 수 없으므로 프로세스를 직접 종료하고 풀을 새로 만든다.
-        for proc in list(getattr(_pool, "_processes", {}).values()):
-            try:
-                os.kill(proc.pid, signal.SIGKILL)
-            except OSError:
-                pass
-        _pool.shutdown(wait=False, cancel_futures=True)
-        _pool = _new_pool()
-        raise extractor.ExtractionError(
-            "추출 시간이 너무 오래 걸려 중단했습니다. "
-            "PDF를 다른 프로그램으로 다시 저장(인쇄 -> PDF로 저장)해서 올려 보세요."
-        )
-    except BrokenProcessPool:
-        _pool = _new_pool()
-        raise
-
-
 def run_extraction(document_id: int) -> None:
     """백그라운드에서 실행되므로 요청 세션이 아닌 자체 세션을 사용한다."""
     with SessionLocal() as db:
@@ -180,7 +141,7 @@ def run_extraction(document_id: int) -> None:
         db.commit()
 
         try:
-            pages = _extract(doc.stored_path)
+            pages = extractor.extract_pages(doc.stored_path)
         except extractor.ExtractionError as e:
             doc.status = DocStatus.FAILED
             doc.error_message = str(e)
