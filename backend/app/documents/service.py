@@ -6,7 +6,7 @@ import os
 import signal
 
 from fastapi import UploadFile
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
@@ -204,3 +204,42 @@ def set_status(db: Session, doc: Document, status: str, error: str | None = None
     doc.status = status
     doc.error_message = error
     db.commit()
+
+
+def is_busy(doc: Document) -> bool:
+    return doc.status in BUSY_STATUSES
+
+
+def list_in_subject(db: Session, subject_id: int) -> list[Document]:
+    """소유자 확인은 호출하는 쪽에서 과목 소유를 먼저 확인해 보장한다."""
+    return list(db.scalars(
+        select(Document)
+        .where(Document.subject_id == subject_id)
+    ))
+
+
+def count_by_subject(db: Session, user_id: int) -> dict[int, int]:
+    rows = db.execute(
+        select(Document.subject_id, func.count())
+        .join(Subject, Document.subject_id == Subject.id)
+        .where(Subject.user_id == user_id)
+        .group_by(Document.subject_id)
+    )
+    return {subject_id: n for subject_id, n in rows}
+
+
+def move_documents(docs: list[Document], subject_id: int) -> None:
+    """다른 과목으로 옮긴다. Notion 노트는 옛 과목 페이지 아래에 있으므로
+    연결을 끊어, 다음 저장 때 새 과목 페이지 아래에 새로 만들어지게 한다."""
+    for doc in docs:
+        doc.subject_id = subject_id
+        if doc.summary is not None:
+            doc.summary.notion_page_id = None
+
+
+def remove_documents(db: Session, docs: list[Document]) -> list[str]:
+    """DB에서만 지우고 파일 경로를 돌려준다. 파일은 커밋이 성공한 뒤 지움"""
+    paths = [doc.stored_path for doc in docs]
+    for doc in docs:
+        db.delete(doc)
+    return paths
