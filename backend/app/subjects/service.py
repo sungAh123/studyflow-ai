@@ -106,7 +106,7 @@ def clear_notion_page_ids(db: Session, user_id: int) -> None:
 
 
 def timetable_counts(db: Session, user_id: int) -> dict[int, int]:
-    rows = (
+    rows = db.execute(
         select(Timetable.subject_id, func.count())
         .join(Subject, Timetable.subject_id == Subject.id)
         .where(Subject.user_id == user_id)

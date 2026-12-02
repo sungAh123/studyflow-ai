@@ -90,9 +90,9 @@ def _ensure_subject_page(
         if page is not None:
             if client.title_of(page) != title:  # 과목 이름을 바꾼 경우
                 client.update_title(page["id"], title)
-        return page["id"]
+            return page["id"]
     page = client.create_page(user.notion_parent_page_id, title)
-    subjects_service.set_notion_page_id(db, subject, page["id"])    # 노트 저장이 실패해도 재사용
+    subjects_service.set_notion_page_id(db, subject, page["id"])  # 노트 저장이 실패해도 재사용
     return page["id"]
 
 
