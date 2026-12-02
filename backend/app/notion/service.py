@@ -84,9 +84,14 @@ def set_parent(db: Session, user: User, page_id: str) -> None:
 def _ensure_subject_page(
     db: Session, client: NotionClient, user: User, subject: Subject
 ) -> str:
-    if subject.notion_page_id and client.page_exists(subject.notion_page_id):
-        return subject.notion_page_id
-    page = client.create_page(user.notion_parent_page_id, subject.name[:100])
+    title = subject.name[:100]
+    if subject.notion_page_id:
+        page = client.find_page(subject.notion_page_id)
+        if page is not None:
+            if client.title_of(page) != title:  # 과목 이름을 바꾼 경우
+                client.update_title(page["id"], title)
+        return page["id"]
+    page = client.create_page(user.notion_parent_page_id, title)
     subjects_service.set_notion_page_id(db, subject, page["id"])    # 노트 저장이 실패해도 재사용
     return page["id"]
 
