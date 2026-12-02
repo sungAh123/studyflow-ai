@@ -48,7 +48,7 @@ class SubjectRename(BaseModel):
         return v
 
 
-class SubejctDetail(SubjectOut):
+class SubjectDetail(SubjectOut):
     """목록용: 삭제 전 확인창에 보여줄 개수를 포함."""
     timetable_count: int = 0
     document_count: int = 0
