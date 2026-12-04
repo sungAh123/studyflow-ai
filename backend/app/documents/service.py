@@ -107,8 +107,8 @@ def start_reextraction(db: Session, user_id: int, document_id: int) -> Document:
     doc = get_document(db, user_id, document_id)
     if doc is None:
         raise LookupError("자료를 찾을 수 없습니다.")
-    if doc.status != DocStatus.FAILED:
-        raise StateError("실패한 자료만 다시 추출할 수 있습니다.")
+    if doc.status in BUSY_STATUSES:
+        raise StateError("처리 중인 자료는 다시 추출할 수 없습니다.")
     doc.pages_text = None
     doc.page_count = None
     doc.progress_done = 0
