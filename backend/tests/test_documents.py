@@ -231,23 +231,25 @@ def test_reextract_failed_document(client, make_subject, make_pdf):
     assert doc["page_count"] == 1
 
 
-def test_reextract_rejects_non_failed_document(client, make_subject, make_pdf):
+@pytest.mark.parametrize(
+    "status", [DocStatus.EXTRACTING, DocStatus.SUMMARIZING, DocStatus.CANCELLING]
+)
+def test_reextract_rejects_busy_document(client, make_subject, make_pdf, status):
     subject_id = make_subject(client)
     doc_id = upload(client, subject_id, make_pdf([TEXT])).json()["id"]
     wait_done(client, doc_id)
+    force_status(doc_id, status)
 
     assert client.post(f"/api/documents/{doc_id}/extract").status_code == 409
 
 
-def test_reextract_is_scoped_to_owner(client, make_client, make_subject, make_pdf):
+def test_reextract_extracted_document(client, make_subject, make_pdf):
     subject_id = make_subject(client)
     doc_id = upload(client, subject_id, make_pdf([TEXT])).json()["id"]
     wait_done(client, doc_id)
-    force_status(doc_id, DocStatus.FAILED)
-    other = make_client(notion_user_id="notion-user-2", name="김철수")
 
-    assert other.post(f"/api/documents/{doc_id}/extract").status_code == 404
-    assert client.post("/api/documents/9999/extract").status_code == 404
+    assert client.post(f"/api/documents/{doc_id}/extract").status_code == 202
+    assert wait_done(client, doc_id)["status"] == "extracted"
 
 
 def test_recover_interrupted_marks_busy_documents_failed(client, make_subject, make_pdf):

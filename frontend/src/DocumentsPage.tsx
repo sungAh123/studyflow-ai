@@ -217,7 +217,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
                   </button>{" "}
                 </>
               )}
-              {d.status === "failed" && d.page_count === null && (
+              {!busy && (
                 <>
                   <button onClick={() => reextract(d.id)}>다시 추출</button>{" "}
                 </>
