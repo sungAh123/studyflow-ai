@@ -62,7 +62,22 @@ def note_title(filename: str) -> str:
     return title or "제목 없음"
 
 
-def build_note_blocks(overview: str, sections: list[dict], terms: list[dict]) -> list[dict]:
+def code_blocks(text: str) -> list[dict]:
+    """원문을 code 블록으로. 2000자 제한 때문에 나누어 여러 블록으로 만든다."""
+    return [
+        {
+            "object": "block",
+            "type": "code",
+            "code": {
+                "language": "plain text",
+                "rich_text": [{"type": "text", "text": {"content": part}}],
+            },
+        }
+        for part in split_text(text)
+    ]
+
+
+def build_note_blocks(overview: str, sections: list[dict], terms: list[dict], tables: list[tuple[int, str]] | None = None) -> list[dict]:
     """요약 결과를 Notion 블록 목록으로 바꿈"""
     blocks: list[dict] = []
 
@@ -85,4 +100,9 @@ def build_note_blocks(overview: str, sections: list[dict], terms: list[dict]) ->
             if term:
                 blocks.append(term_bullet(term, item.get("definition", "").strip()))
 
+    if tables:
+        blocks.append(heading("원문 표 (숫자는 원문 기준)"))
+        for no, text in tables:
+            blocks.append(paragraph(f"{no}쪽"))
+            blocks.extend(code_blocks(text))
     return blocks

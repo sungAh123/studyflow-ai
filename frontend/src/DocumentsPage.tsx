@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { api, ApiError } from "./api";
-import type { DocStatus, DocumentDetail, DocumentItem, Subject, SummaryResult, SaveResult } from "./types";
+import type {
+  DocStatus,
+  DocumentDetail,
+  DocumentItem,
+  Subject,
+  SummaryResult,
+  SaveResult,
+} from "./types";
 
 const STATUS_LABEL: Record<DocStatus, string> = {
   uploaded: "업로드됨",
@@ -12,7 +19,12 @@ const STATUS_LABEL: Record<DocStatus, string> = {
   failed: "실패",
 };
 
-const BUSY_STATUSES: DocStatus[] = ["uploaded", "extracting", "summarizing", "cancelling"];
+const BUSY_STATUSES: DocStatus[] = [
+  "uploaded",
+  "extracting",
+  "summarizing",
+  "cancelling",
+];
 
 interface Props {
   onUnauthorized: () => void;
@@ -28,34 +40,37 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
   const [summary, setSummary] = useState<SummaryResult | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
-  const [notice, setNotice] = useState<{text: String; url: string | null} | null>(null);
+  const [notice, setNotice] = useState<{
+    text: String;
+    url: string | null;
+  } | null>(null);
 
   const handleError = (e: unknown) => {
     if (e instanceof ApiError && e.status === 401) {
-        onUnauthorized();
-        return;
+      onUnauthorized();
+      return;
     }
     setError((e as Error).message);
   };
 
   const loadDocuments = async () => {
     try {
-        setDocuments(await api<DocumentItem[]>("/documents"));
+      setDocuments(await api<DocumentItem[]>("/documents"));
     } catch (e) {
-        handleError(e);
+      handleError(e);
     }
   };
 
   useEffect(() => {
     (async () => {
-        try {
-            const s = await api<Subject[]>("/subjects");
-            setSubjects(s);
-            if (s.length > 0) setSubjectId(String(s[0].id));
-            await loadDocuments();
-        } catch (e) {
-            handleError(e);
-        }
+      try {
+        const s = await api<Subject[]>("/subjects");
+        setSubjects(s);
+        if (s.length > 0) setSubjectId(String(s[0].id));
+        await loadDocuments();
+      } catch (e) {
+        handleError(e);
+      }
     })();
   }, []);
 
@@ -67,7 +82,8 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
     return () => clearTimeout(timer);
   }, [inProgress, documents]);
 
-  const subjectName = (id: number) => subjects.find((s) => s.id === id)?.name ?? "";
+  const subjectName = (id: number) =>
+    subjects.find((s) => s.id === id)?.name ?? "";
 
   const upload = async (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -89,11 +105,11 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
 
   const view = async (id: number) => {
     setError("");
-      try {
-        setDetail(await api<DocumentDetail>(`/documents/${id}`));
-      } catch (e) {
-        handleError(e);
-      }
+    try {
+      setDetail(await api<DocumentDetail>(`/documents/${id}`));
+    } catch (e) {
+      handleError(e);
+    }
   };
 
   const remove = async (id: number) => {
@@ -109,7 +125,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
   const summarize = async (id: number) => {
     setError("");
     try {
-      await api(`/summaries/${id}`, {method: "POST"});
+      await api(`/summaries/${id}`, { method: "POST" });
       setSummary(null);
       await loadDocuments();
     } catch (e) {
@@ -129,7 +145,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
   const reextract = async (id: number) => {
     setError("");
     try {
-      await api(`/documents/${id}/extract`, {method: "POST"});
+      await api(`/documents/${id}/extract`, { method: "POST" });
       await loadDocuments();
     } catch (e) {
       handleError(e);
@@ -139,7 +155,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
   const cancelSummary = async (id: number) => {
     setError("");
     try {
-      await api(`/summaries/${id}/cancel`, {method: "POST"});
+      await api(`/summaries/${id}/cancel`, { method: "POST" });
       await loadDocuments();
     } catch (e) {
       handleError(e);
@@ -152,9 +168,13 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
     setSavingId(id);
 
     try {
-      const r = await api<SaveResult>(`/notion/documents/${id}`, {method: "POST"});
+      const r = await api<SaveResult>(`/notion/documents/${id}`, {
+        method: "POST",
+      });
       setNotice({
-        text: r.updated ? "Notion 노트를 갱신했습니다." : "Notion에 저장했습니다.",
+        text: r.updated
+          ? "Notion 노트를 갱신했습니다."
+          : "Notion에 저장했습니다.",
         url: r.note_url,
       });
     } catch (e) {
@@ -162,7 +182,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
     } finally {
       setSavingId(null);
     }
-  }
+  };
 
   return (
     <section>
@@ -170,7 +190,11 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
       {notice && (
         <p style={{ color: "green" }}>
           {notice.text}{" "}
-          {notice.url && <a href={notice.url} target="_blank" rel="noreferrer">Notion에서 열기</a>}
+          {notice.url && (
+            <a href={notice.url} target="_blank" rel="noreferrer">
+              Notion에서 열기
+            </a>
+          )}
         </p>
       )}
 
@@ -178,10 +202,18 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
       {subjects.length === 0 ? (
         <p>먼저 시간표를 등록해서 과목을 만들어 주세요.</p>
       ) : (
-        <form onSubmit={upload} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+        <form
+          onSubmit={upload}
+          style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+        >
+          <select
+            value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}
+          >
             {subjects.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
             ))}
           </select>
           <input
@@ -191,7 +223,9 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             required
           />
-          <button type="submit" disabled={!file}>업로드</button>
+          <button type="submit" disabled={!file}>
+            업로드
+          </button>
         </form>
       )}
 
@@ -201,10 +235,14 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
           const busy = BUSY_STATUSES.includes(d.status);
           return (
             <li key={d.id}>
-              [{subjectName(d.subject_id)}] {d.filename} · {STATUS_LABEL[d.status]}
+              [{subjectName(d.subject_id)}] {d.filename} ·{" "}
+              {STATUS_LABEL[d.status]}
               {d.page_count !== null && ` (${d.page_count}쪽)`}
               {d.status === "summarizing" && d.progress_total > 0 && (
-                <> ({Math.round((d.progress_done / d.progress_total) * 100)}%)</>
+                <>
+                  {" "}
+                  ({Math.round((d.progress_done / d.progress_total) * 100)}%)
+                </>
               )}
               {d.error_message && (
                 <span style={{ color: "crimson" }}> — {d.error_message}</span>
@@ -219,23 +257,32 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
               )}
               {!busy && (
                 <>
-                  <button onClick={() => reextract(d.id)}>다시 추출</button>{" "}
+                  <button onClick={() => reextract(d.id)}>
+                    다시 추출
+                  </button>{" "}
                 </>
               )}
               {d.status === "summarizing" && (
                 <>
-                  <button onClick={() => cancelSummary(d.id)}>요약 중지</button>{" "}
+                  <button onClick={() => cancelSummary(d.id)}>
+                    요약 중지
+                  </button>{" "}
                 </>
               )}
               {d.status === "done" && (
                 <>
                   <button onClick={() => viewSummary(d.id)}>요약 보기</button>{" "}
-                  <button onClick={() => saveToNotion(d.id)} disabled={savingId !== null}>
+                  <button
+                    onClick={() => saveToNotion(d.id)}
+                    disabled={savingId !== null}
+                  >
                     {savingId === d.id ? "저장 중..." : "Notion에 저장"}
                   </button>{" "}
                 </>
               )}
-              <button onClick={() => remove(d.id)} disabled={busy}>삭제</button>
+              <button onClick={() => remove(d.id)} disabled={busy}>
+                삭제
+              </button>
             </li>
           );
         })}
@@ -247,8 +294,16 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
           <button onClick={() => setDetail(null)}>닫기</button>
           {detail.pages_text?.map((text, i) => (
             <div key={i}>
-              <h4>{i + 1}쪽</h4>
-              <pre style={{ whiteSpace: "pre-wrap", background: "#f5f5f5", padding: 8 }}>
+              <h4>
+                {i + 1}쪽{detail.table_pages?.includes(i + 1) && " (표)"}
+              </h4>
+              <pre
+                style={{
+                  whiteSpace: "pre-wrap",
+                  background: "#f5f5f5",
+                  padding: 8,
+                }}
+              >
                 {text || "(텍스트 없음)"}
               </pre>
             </div>
@@ -266,13 +321,23 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
           {summary.sections.map((s, i) => (
             <div key={i}>
               <h4>{s.title}</h4>
-              <ul>{s.points.map((p, j) => <li key={j}>{p}</li>)}</ul>
+              <p style={{ color: "#a60" }}>
+                AI 요약은 부정확할 수 있습니다. 숫자와 표는 반드시 원문과
+                확인하세요.
+              </p>
+              <ul>
+                {s.points.map((p, j) => (
+                  <li key={j}>{p}</li>
+                ))}
+              </ul>
             </div>
           ))}
           <h3>주요 용어</h3>
           <ul>
             {summary.terms.map((t, i) => (
-              <li key={i}><b>{t.term}</b>: {t.definition}</li>
+              <li key={i}>
+                <b>{t.term}</b>: {t.definition}
+              </li>
             ))}
           </ul>
         </>

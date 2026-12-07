@@ -58,7 +58,8 @@ def _looks_like_table(layout_page: str) -> bool:
     return len(table_lines) / len(lines) >= TABLE_RATIO or len(numeric) >= 2
 
 
-def extract_pages(path: str) -> list[str]:
+def extract_pages(path: str) -> tuple[list[str], list[int]]:
+    """쪽별 테스트와, 표로 판별되어 레이아웃 결과를 쓴 쪽 번호(1부터)를 돌려준다."""
     _check_pdf(path)
 
     plain = _run(["pdftotext", "-enc", "UTF-8", path, "-"])
@@ -69,13 +70,15 @@ def extract_pages(path: str) -> list[str]:
     plain_pages = _split_pages(plain.stdout)
     layout_pages = _split_pages(layout.stdout)
 
-    pages = []
+    pages: list[str] = []
+    table_pages: list[int] = []
     for i, text in enumerate(plain_pages):
         if i < len(layout_pages) and _looks_like_table(layout_pages[i]):
             # 표는 열 위치가 중요하므로 레이아웃 결과를 쓰되, 불필요한 공백은 줄인다
             text = re.sub(r" {3,}", "  ", layout_pages[i])
+            table_pages.append(text.strip())
         pages.append(text.strip())
     
     if sum(len(p) for p in pages) < MIN_TEXT_CHARS:
         raise ExtractionError("텍스트를 추출할 수 없습니다. 스캔본 PDF는 지원하지 않습니다.")
-    return pages
+    return pages, table_pages

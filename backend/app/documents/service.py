@@ -141,7 +141,7 @@ def run_extraction(document_id: int) -> None:
         db.commit()
 
         try:
-            pages = extractor.extract_pages(doc.stored_path)
+            pages, table_pages = extractor.extract_pages(doc.stored_path)
         except extractor.ExtractionError as e:
             doc.status = DocStatus.FAILED
             doc.error_message = str(e)
@@ -151,6 +151,7 @@ def run_extraction(document_id: int) -> None:
             doc.error_message = "처리 중 알 수 없는 오류가 발생했습니다."
         else:
             doc.pages_text = pages
+            doc.table_pages = table_pages
             doc.page_count = len(pages)
             doc.status = DocStatus.EXTRACTED
         db.commit()

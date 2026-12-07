@@ -112,7 +112,8 @@ def save_note(db: Session, user: User, document_id: int) -> SaveResult:
         raise NoteError("노트를 저장할 부모 페이지를 먼저 선택해 주세요.")
 
     title = Path(doc.filename).stem if doc.filename else "제목 없음"
-    blocks = build_note_blocks(summary.overview, summary.sections, summary.terms)
+    tables = [(n, doc.pages_text[n - 1]) for n in (doc.table_pages or []) if n <= len(doc.pages_text or [])]
+    blocks = build_note_blocks(summary.overview, summary.sections, summary.terms, tables)
 
     with _client(user) as client:
         if not client.page_exists(user.notion_parent_page_id):

@@ -1,6 +1,12 @@
 export type Day = "월" | "화" | "수" | "목" | "금" | "토" | "일";
 export type DocStatus =
-  | "uploaded" | "extracting" | "extracted" | "summarizing" | "cancelling" | "done" | "failed";
+  | "uploaded"
+  | "extracting"
+  | "extracted"
+  | "summarizing"
+  | "cancelling"
+  | "done"
+  | "failed";
 
 export interface User {
   id: number;
@@ -44,6 +50,7 @@ export interface DocumentItem {
 
 export interface DocumentDetail extends DocumentItem {
   pages_text: string[] | null;
+  table_pages: number[] | null;
 }
 
 export interface SummaryResult {

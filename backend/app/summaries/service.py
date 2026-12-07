@@ -64,8 +64,9 @@ def summarize_pages(
     pages: list[str],
     on_progress: Callable[[int, int], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
+    table_pages=None
 ) -> dict:
-    chunks = make_chunks(pages, config.CHUNK_CHARS)
+    chunks = make_chunks(pages, config.CHUNK_CHARS, set(table_pages or []))
     if not chunks:
         raise SummaryError("요약할 텍스트가 없습니다.")
 
@@ -137,7 +138,7 @@ def run_summarization(document_id: int) -> None:
             return doc.status == DocStatus.CANCELLING
 
         try:
-            result = summarize_pages(doc.pages_text or [], report, is_cancelled)
+            result = summarize_pages(doc.pages_text or [], report, is_cancelled, doc.table_pages)
             if is_cancelled():  # 마지막 조각 처리 중에 중지를 눌렀다면 결과 벌밈
                 raise SummaryCancelled()
         except SummaryCancelled:
