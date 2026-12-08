@@ -11,6 +11,8 @@ from app.notion.blocks import (
     rich_text,
     section_toggles,
     split_text,
+    review_todos,
+    term_table,
 )
 
 
@@ -103,17 +105,16 @@ def test_build_note_blocks_structure():
         "callout", "table_of_contents", "divider",
         "callout", "divider",
         "heading_2", "toggle", "divider",
-        "heading_2", "bulleted_list_item",
+        "heading_2", "table", "divider",
+        "heading_2", "to_do",
     ]
     assert blocks[0]["callout"]["rich_text"][0]["text"]["content"] == WARNING_TEXT
     assert blocks[3]["callout"]["rich_text"][0]["text"]["content"] == "전체 요약 문장"
     toggle_block = blocks[6]["toggle"]
     assert toggle_block["rich_text"][0]["text"]["content"] == "프로세스"
     assert types_of(toggle_block["children"]) == ["bulleted_list_item"] * 2
-    term = blocks[-1]["bulleted_list_item"]["rich_text"]
-    assert term[0]["text"]["content"] == "PCB"
-    assert term[0]["annotations"] == {"bold": True}
-    assert term[1]["text"]["content"] == ": 프로세스 제어 블록"
+    assert blocks[-1]["to_do"]["rich_text"][0]["text"]["content"] == "프로세스"
+    assert blocks[-1]["to_do"]["checked"] is False
 
 
 def test_empty_note_still_has_warning_and_toc():
@@ -130,6 +131,46 @@ def test_blank_points_are_skipped_and_missing_title_gets_default():
     toggle_block = blocks[-1]["toggle"]
     assert toggle_block["rich_text"][0]["text"]["content"] == "(제목 없음)"
     assert len(toggle_block["children"]) == 1
+
+
+def test_term_table_structure():
+    (table,) = term_table([("PCB", "프로세스 제어 블록"), ("TLB", "")])["table"] if False else term_table(
+        [("PCB", "프로세스 제어 블록"), ("TLB", "")]
+    )
+
+    data = table["table"]
+    assert data["table_width"] == 2
+    assert data["has_column_header"] is True
+    rows = data["children"]
+    assert len(rows) == 3  # 머리글 + 용어 2개
+    assert rows[0]["table_row"]["cells"][0][0]["annotations"] == {"bold": True}
+    assert rows[1]["table_row"]["cells"][0][0]["text"]["content"] == "PCB"
+    assert rows[1]["table_row"]["cells"][1][0]["text"]["content"] == "프로세스 제어 블록"
+    assert rows[2]["table_row"]["cells"][1][0]["text"]["content"] == "-"  # 설명이 비면 대시
+
+
+def test_term_table_splits_when_over_row_limit():
+    tables = term_table([(f"용어{i}", f"설명{i}") for i in range(150)])
+
+    assert [len(t["table"]["children"]) for t in tables] == [100, 52]
+    assert all(
+        len(r["table_row"]["cells"]) == 2 for t in tables for r in t["table"]["children"]
+    )
+
+
+def test_review_todos_dedupe_and_skip_blank():
+    todos = review_todos(
+        [{"title": "A"}, {"title": " A "}, {"title": ""}, {"points": ["x"]}, {"title": "B"}]
+    )
+
+    assert [t["to_do"]["rich_text"][0]["text"]["content"] for t in todos] == ["A", "B"]
+    assert all(t["to_do"]["checked"] is False for t in todos)
+
+
+def test_no_review_section_without_titles():
+    blocks = build_note_blocks("요약", [{"points": ["핵심"]}], [])
+
+    assert all(b["type"] != "to_do" for b in blocks)
 
 
 def test_table_original_is_appended_as_code_blocks():

@@ -223,7 +223,10 @@ def test_save_creates_subject_page_and_note_page(client, fake_notion, parent_id,
         "프로세스",
         "프로세스는 실행 중인 프로그램",
         "주요 용어",
-        "PCB: 프로세스 제어 블록",
+        "용어 | 설명",
+        "PCB | 프로세스 제어 블록",
+        "복습 체크리스트",
+        "프로세스",
     ]
     assert saved_ids() == (subject_page, note_page)
 
@@ -243,6 +246,16 @@ def test_different_subjects_get_different_subject_pages(client, fake_notion, par
 
     assert a["subject_page_id"] != b["subject_page_id"]
     assert fake_notion.title(b["subject_page_id"]) == "데이터베이스"
+
+
+def test_many_terms_become_multiple_tables(client, fake_notion, parent_id, done_doc):
+    doc_id = done_doc(client, terms=[(f"용어{i}", f"설명{i}") for i in range(150)])
+
+    res = save(client, doc_id)
+
+    assert res.status_code == 200
+    types = fake_notion.block_types(res.json()["note_page_id"])
+    assert types.count("table") == 2
 
 
 # ---- 저장: 갱신 ----
@@ -369,18 +382,17 @@ def test_large_summary_is_split_to_fit_notion_limits(
 
     assert first.status_code == 200  # 가짜 서버가 100개·2000자·중첩 제한을 넘으면 400을 돌려준다
     note = first.json()["note_page_id"]
-    # 최상위: 경고, 목차, 구분선, 요약, 구분선, 제목, 토글 120개
-    assert len(fake_notion.block_types(note)) == 126
+    # 경고, 목차, 구분선, 요약, 구분선, 제목, 토글 120개, 구분선, 제목, 체크박스 120개
+    assert len(fake_notion.block_types(note)) == 248
     assert fake_notion.block_texts(note)[1] == "요" * 4500
     append_path = ("PATCH", f"/v1/blocks/{note}/children")
-    assert fake_notion.requests.count(append_path) == 1  # 생성 때 100개, 나머지 26개
-
+    assert fake_notion.requests.count(append_path) == 2  # 생성 때 첫 묶음, 나머지 묶음 2번
     second = save(client, doc_id)
 
     assert second.status_code == 200
     assert second.json()["updated"] is True
-    assert len(fake_notion.block_types(note)) == 126
-    assert fake_notion.requests.count(append_path) == 3  # 갱신은 100개 + 26개로 두 번 더
+    assert len(fake_notion.block_types(note)) == 248
+    assert fake_notion.requests.count(append_path) == 5
 
 
 def test_section_with_over_100_points_becomes_two_toggles(

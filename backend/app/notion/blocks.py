@@ -7,6 +7,7 @@ TITLE_LIMIT = 100
 WARNING_TEXT = "AI가 정리한 노트입니다. 숫자와 표는 반드시 원문과 확인하세요."
 TOGGLE_CHILD_LIMIT = 100    # 토글 하나에 넣을 수 있는 자식 수
 REQUEST_BLOCK_BUDGET = 300  # 한 요청에 보내는 전체 블록 수(자식 포함) 상한
+TABLE_ROW_LIMIT = 99  # 머리글 행을 더해 표 하나가 100행 이하가 되도록
 
 
 def split_text(text: str, limit: int = RICH_TEXT_LIMIT) -> list[str]:
@@ -86,13 +87,6 @@ def section_toggles(title: str, points: list[str]) -> list[dict]:
     ]
 
 
-def term_bullet(term: str, definition: str) -> dict:
-    return _block(
-        "bulleted_list_item",
-        rich_text(term, bold=True) + rich_text(f": {definition}")
-    )
-
-
 def note_title(filename: str) -> str:
     """파일명에서 확장자를 뗀 학습 노트 제목"""
     title = Path(filename).stem.strip()[:TITLE_LIMIT]
@@ -170,14 +164,17 @@ def build_note_blocks(
             part.extend(section_toggles(title, section.get("points", [])))
         parts.append(part)
 
-    term_blocks = [
-        term_bullet(item["term"].strip(), item.get("definition", "").strip())
-        for item in terms
-        if item.get("term", "").strip()
+    pairs = [
+        (item.get("term", "").strip(), item.get("definition", "").strip())
+        for item in terms  
     ]
+    pairs = [(term, definition) for term, definition in pairs if term]
+    if pairs: 
+        parts.append([heading("주요 용어"), *term_table(pairs)])
 
-    if terms: 
-        parts.append([heading("주요 용어"), *term_blocks])
+    todos = review_todos(sections)
+    if todos:
+        parts.append([heading("복습 체크리스트"), *todos])
 
     if tables:
         part = [heading("원문 표 (숫자는 원문 기준)")]
@@ -187,3 +184,47 @@ def build_note_blocks(
         parts.append(part)
 
     return _join_with_dividers(parts)
+
+
+def _row(cells: list[list[dict]]) -> dict:
+    return {
+        "object": "block",
+        "type": "table_row",
+        "table_row": {"cells": [c[:RICH_TEXT_MAX_ITEMS] for c in cells]},
+    }
+
+
+def term_table(terms: list[tuple[str, str]]) -> list[dict]:
+    """(용어, 설명) 목록을 2월 표로. 99개를 넘으면 표를 여러 개로 나눈다."""
+    tables = []
+    for i in range(0, len(terms), TABLE_ROW_LIMIT):
+        rows = [_row([rich_text("용어", bold=True), rich_text("설명", bold=True)])]
+        for term, definition in terms[i:i + TABLE_ROW_LIMIT]:
+            rows.append(_row([rich_text(term, bold=True), rich_text(definition or "-")]))
+        tables.append(
+            {
+                "object": "block",
+                "type": "table",
+                "table": {
+                    "table_width": 2,
+                    "has_column_header": True,
+                    "has_row_header": False,
+                    "children": rows,
+                },
+            }
+        )
+    return tables
+
+
+def review_todos(sections: list[dict]) -> list[dict]:
+    """소주제 제목을 체크박스로. 중복과 빈 제목은 뺌."""
+    seen: set[str] = set()
+    blocks = []
+    for section in sections:
+        title = section.get("title", "").strip()
+        if title and title not in seen:
+            seen.add(title)
+            block = _block("to_do", rich_text(title))
+            block["to_do"]["checked"] = False
+            blocks.append(block)
+    return blocks
