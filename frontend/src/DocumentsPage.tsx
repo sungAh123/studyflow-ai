@@ -337,12 +337,21 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
                     </div>
                   </div>
                   <div className="document-actions">
-                    {!busy && document.page_count !== null && (
+                    {!busy && document.page_count !== null && document.status !== "done" && (
                       <button
                         className="button button-primary button-small"
-                        onClick={() => document.status === "done" ? viewSummary(document.id) : summarize(document.id)}
+                        onClick={() => summarize(document.id)}
                       >
-                        {document.status === "done" ? "요약 보기" : "요약하기"}
+                        요약하기
+                      </button>
+                    )}
+                    {document.status === "done" && (
+                      <button
+                        className="button button-primary button-small"
+                        onClick={() => saveToNotion(document.id)}
+                        disabled={savingId !== null}
+                      >
+                        {savingId === document.id ? "저장 중..." : "Notion에 저장"}
                       </button>
                     )}
                     {document.status === "summarizing" && (
@@ -356,10 +365,8 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
                         )}
                         {!busy && document.status === "done" && (
                           <>
+                            <button onClick={() => viewSummary(document.id)}>요약 보기</button>
                             <button onClick={() => summarize(document.id)}>다시 요약하기</button>
-                            <button onClick={() => saveToNotion(document.id)} disabled={savingId !== null}>
-                              {savingId === document.id ? "Notion 저장 중..." : "Notion에 저장"}
-                            </button>
                           </>
                         )}
                         {!busy && <button onClick={() => reextract(document.id)}>다시 추출하기</button>}
