@@ -75,6 +75,7 @@ export interface NotionPage {
   id: string;
   title: string;
   url: string | null;
+  parent_page_id?: string | null;
 }
 
 export interface SaveResult {

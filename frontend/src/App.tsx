@@ -25,37 +25,48 @@ export default function App() {
     setUser(null);
   };
 
-  if (checking) return <p style={{ textAlign: "center" }}>불러오는 중...</p>;
+  if (checking) return <main className="loading-screen">StudyFlow를 불러오는 중...</main>;
   if (!user) return <LoginPage />;
 
   const onUnauthorized = () => setUser(null);
 
   return (
-    <main style={{ maxWidth: 720, margin: "2rem auto", fontFamily: "sans-serif" }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1>StudyFlow AI</h1>
-        <div>
-          {user.name ?? user.email ?? "사용자"}
-          {user.workspace_name && ` (${user.workspace_name})`}{" "}
-          <button onClick={logout}>로그아웃</button>
+    <div className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="StudyFlow AI 홈">
+          <span className="brand-mark">S</span>
+          <span>studyflow<span className="brand-accent">.</span></span>
+        </a>
+        <div className="account">
+          <div className="account-avatar" aria-hidden="true">
+            {(user.name ?? user.email ?? "U").slice(0, 1).toUpperCase()}
+          </div>
+          <div className="account-details">
+            <span className="account-name">{user.name ?? user.email ?? "사용자"}</span>
+            {user.workspace_name && <span className="account-workspace">{user.workspace_name}</span>}
+          </div>
+          <button className="button button-quiet" onClick={logout}>로그아웃</button>
         </div>
       </header>
 
-      <nav style={{ display: "flex", gap: 8 }}>
-         <button onClick={() => setTab("timetable")} disabled={tab === "timetable"}>
-          시간표
-        </button>
-        <button onClick={() => setTab("documents")} disabled={tab === "documents"}>
-          강의 자료
-        </button>
-        <button onClick={() => setTab("notion")} disabled={tab === "notion"}>
-          Notion
-        </button>
-      </nav>
-      
-      {tab === "timetable" && <TimetablePage onUnauthorized={onUnauthorized} />}
-      {tab === "documents" && <DocumentsPage onUnauthorized={onUnauthorized} />}
-      {tab === "notion" && <NotionPage onUnauthorized={onUnauthorized} />}
-    </main>
+      <main className="workspace">
+        <nav className="main-nav" aria-label="주요 메뉴">
+          <button className={`nav-item ${tab === "timetable" ? "is-active" : ""}`} onClick={() => setTab("timetable")}>
+            <span className="nav-icon" aria-hidden="true">▦</span>시간표
+          </button>
+          <button className={`nav-item ${tab === "documents" ? "is-active" : ""}`} onClick={() => setTab("documents")}>
+            <span className="nav-icon" aria-hidden="true">▤</span>강의 자료
+          </button>
+          <button className={`nav-item ${tab === "notion" ? "is-active" : ""}`} onClick={() => setTab("notion")}>
+            <span className="nav-icon notion-icon" aria-hidden="true">N</span>Notion 연동
+          </button>
+        </nav>
+
+        {tab === "timetable" && <TimetablePage onUnauthorized={onUnauthorized} />}
+        {tab === "documents" && <DocumentsPage onUnauthorized={onUnauthorized} />}
+        {tab === "notion" && <NotionPage onUnauthorized={onUnauthorized} />}
+        <footer className="app-footer">오늘의 작은 집중이 내일의 성장을 만듭니다.</footer>
+      </main>
+    </div>
   );
 }
