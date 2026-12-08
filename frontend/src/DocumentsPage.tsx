@@ -295,7 +295,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
           {detail.pages_text?.map((text, i) => (
             <div key={i}>
               <h4>
-                {i + 1}쪽{detail.table_pages?.includes(i + 1) && " (표)"}
+                {i + 1}쪽{detail.table_pages?.includes(i + 1) ? " · 표" : ""}
               </h4>
               <pre
                 style={{
@@ -314,6 +314,10 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
       {summary && (
         <>
           <h2>요약 미리보기</h2>
+          <p style={{ color: "#a60" }}>
+            AI 요약은 부정확할 수 있습니다. 숫자와 표는 반드시 원문과
+            확인하세요
+          </p>
           <button onClick={() => setSummary(null)}>닫기</button>
           <h3>전체 요약</h3>
           <p>{summary.overview}</p>
@@ -321,10 +325,6 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
           {summary.sections.map((s, i) => (
             <div key={i}>
               <h4>{s.title}</h4>
-              <p style={{ color: "#a60" }}>
-                AI 요약은 부정확할 수 있습니다. 숫자와 표는 반드시 원문과
-                확인하세요.
-              </p>
               <ul>
                 {s.points.map((p, j) => (
                   <li key={j}>{p}</li>
