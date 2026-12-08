@@ -23,3 +23,6 @@ venv/
 
 dist/
 backend/data/
+
+# Project-specific files
+prompts/
