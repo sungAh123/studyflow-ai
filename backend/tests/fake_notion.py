@@ -5,6 +5,8 @@ import httpx
 
 BLOCK_LIMIT = 100   # 요청 한 번에 보낼 수 있는 블록 수
 TEXT_LIMIT = 2000   # 텍스트 조각 하나의 최대 글자 수
+MAX_DEPTH = 2             # 한 요청 안에서 허용하는 중첩 단계
+TOTAL_BLOCK_LIMIT = 1000  # 한 요청의 전체 블록 수(자식 포함)
 
 
 class FakeNotion:
@@ -65,11 +67,34 @@ class FakeNotion:
     def block_types(self, page_id: str) -> list[str]:
         return [b["type"] for b in self.blocks[page_id]]
 
+    @staticmethod
+    def _children_of(block: dict) -> list[dict]:
+        return block[block["type"]].get("children", [])
+
+    def _flatten(self, blocks: list[dict]):
+        for block in blocks:
+            yield block
+            yield from self._flatten(self._children_of(block))
+
+    @staticmethod
+    def _text_of(block: dict) -> str | None:
+        kind = block["type"]
+        data = block[kind]
+        if kind == "table_row":
+            return " | ".join(
+                "".join(i["text"]["content"] for i in cell) for cell in data["cells"]
+            )
+        if "rich_text" in data:
+            return "".join(i["text"]["content"] for i in data["rich_text"])
+        return None  # 구분선, 목차, 표 자체
+
     def block_texts(self, page_id: str) -> list[str]:
-        return [
-            "".join(item["text"]["content"] for item in b[b["type"]]["rich_text"])
-            for b in self.blocks[page_id]
-        ]
+        """자식까지 깊이 우선으로 펼친 텍스트. 구분선·목차·표 자체는 빠진다."""
+        texts = (self._text_of(b) for b in self._flatten(self.blocks[page_id]))
+        return [t for t in texts if t is not None]
+
+    def _count(self, blocks: list[dict]) -> int:
+        return sum(1 + self._count(self._children_of(b)) for b in blocks)
 
     # ---- HTTP 처리 ----
 
@@ -135,14 +160,31 @@ class FakeNotion:
             },
         }
 
-    @staticmethod
-    def _validate(blocks: list[dict]) -> str | None:
+    def _validate(self, blocks: list[dict], depth: int = 0) -> str | None:
         if len(blocks) > BLOCK_LIMIT:
-            return f"body.children.length should be ≤ {BLOCK_LIMIT}, instead was {len(blocks)}."
+            return f"children.length should be ≤ {BLOCK_LIMIT}, instead was {len(blocks)}."
+        if depth == 0 and self._count(blocks) > TOTAL_BLOCK_LIMIT:
+            return f"too many blocks in one request (> {TOTAL_BLOCK_LIMIT})."
         for block in blocks:
-            for item in block[block["type"]]["rich_text"]:
-                if len(item["text"]["content"]) > TEXT_LIMIT:
-                    return f"rich_text content length should be ≤ {TEXT_LIMIT}."
+            kind = block["type"]
+            data = block[kind]
+            items = list(data.get("rich_text", []))
+            for cell in data.get("cells", []):
+                items.extend(cell)
+            if any(len(i["text"]["content"]) > TEXT_LIMIT for i in items):
+                return f"rich_text content length should be ≤ {TEXT_LIMIT}."
+            children = self._children_of(block)
+            if kind == "table" and (
+                not children
+                or any(len(r["table_row"]["cells"]) != data["table_width"] for r in children)
+            ):
+                return "table_width and table_row cells must match."
+            if children:
+                if depth >= MAX_DEPTH:
+                    return "Exceeded the maximum nesting depth."
+                problem = self._validate(children, depth + 1)
+                if problem:
+                    return problem
         return None
 
     def _add_blocks(self, parent_id: str, blocks: list[dict]) -> None:

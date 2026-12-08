@@ -4,6 +4,7 @@ from sqlalchemy import select
 from app.core.db import SessionLocal
 from app.subjects.models import Subject
 from app.summaries.models import Summary
+from app.notion.blocks import WARNING_TEXT
 from tests.test_summaries import summarize
 
 
@@ -216,7 +217,7 @@ def test_save_creates_subject_page_and_note_page(client, fake_notion, parent_id,
     assert fake_notion.title(note_page) == "lecture"  # 업로드 파일명 lecture.pdf
     assert fake_notion.parent_of(note_page) == subject_page
     assert fake_notion.block_texts(note_page) == [
-        "전체 요약",
+        WARNING_TEXT,
         "운영체제는 자원을 관리한다.",
         "목차별 핵심",
         "프로세스",
@@ -351,25 +352,45 @@ def test_failed_note_creation_keeps_subject_page_for_retry(client, fake_notion, 
 
 # ---- 큰 요약 ----
 
-def test_large_summary_is_split_to_fit_notion_limits(client, fake_notion, parent_id, done_doc):
-    doc_id = done_doc(
-        client,
-        summary="요" * 4500,
-        points=tuple(f"핵심 {i}" for i in range(150)),
-    )
+def test_large_summary_is_split_to_fit_notion_limits(
+    client, fake_notion, parent_id, extracted_doc, fake_llm
+):
+    doc_id = extracted_doc(client)
+    fake_llm.responses = [
+        {
+            "summary": "요" * 4500,
+            "sections": [{"title": f"주제 {i}", "points": ["핵심"]} for i in range(120)],
+            "terms": [],
+        }
+    ]
+    assert summarize(client, doc_id)["status"] == "done"
 
     first = save(client, doc_id)
 
-    assert first.status_code == 200  # 가짜 서버가 100개·2000자 제한을 넘으면 400을 돌려준다
+    assert first.status_code == 200  # 가짜 서버가 100개·2000자·중첩 제한을 넘으면 400을 돌려준다
     note = first.json()["note_page_id"]
-    assert len(fake_notion.block_types(note)) == 154
+    # 최상위: 경고, 목차, 구분선, 요약, 구분선, 제목, 토글 120개
+    assert len(fake_notion.block_types(note)) == 126
     assert fake_notion.block_texts(note)[1] == "요" * 4500
     append_path = ("PATCH", f"/v1/blocks/{note}/children")
-    assert fake_notion.requests.count(append_path) == 1  # 생성 때 100개, 나머지 54개
+    assert fake_notion.requests.count(append_path) == 1  # 생성 때 100개, 나머지 26개
 
     second = save(client, doc_id)
 
     assert second.status_code == 200
     assert second.json()["updated"] is True
-    assert len(fake_notion.block_types(note)) == 154
-    assert fake_notion.requests.count(append_path) == 3  # 갱신은 100개 + 54개로 두 번 더
+    assert len(fake_notion.block_types(note)) == 126
+    assert fake_notion.requests.count(append_path) == 3  # 갱신은 100개 + 26개로 두 번 더
+
+
+def test_section_with_over_100_points_becomes_two_toggles(
+    client, fake_notion, parent_id, done_doc
+):
+    doc_id = done_doc(client, title="긴 소주제", points=tuple(f"핵심 {i}" for i in range(150)))
+
+    res = save(client, doc_id)
+
+    assert res.status_code == 200
+    texts = fake_notion.block_texts(res.json()["note_page_id"])
+    assert "긴 소주제" in texts and "긴 소주제 (2)" in texts
+    assert "핵심 149" in texts

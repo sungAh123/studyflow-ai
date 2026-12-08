@@ -4,6 +4,9 @@ RICH_TEXT_LIMIT = 2000      # 텍스트 조각 하나의 최대 글자 수
 RICH_TEXT_MAX_ITEMS = 100   # 블록 하나의 텍스트 조각 최대 개수
 BLOCKS_PER_REQUEST = 100    # 요청 한 번에 보낼 수 있는 블록 수
 TITLE_LIMIT = 100
+WARNING_TEXT = "AI가 정리한 노트입니다. 숫자와 표는 반드시 원문과 확인하세요."
+TOGGLE_CHILD_LIMIT = 100    # 토글 하나에 넣을 수 있는 자식 수
+REQUEST_BLOCK_BUDGET = 300  # 한 요청에 보내는 전체 블록 수(자식 포함) 상한
 
 
 def split_text(text: str, limit: int = RICH_TEXT_LIMIT) -> list[str]:
@@ -49,6 +52,40 @@ def bullet(text: str) -> dict:
     return _block("bulleted_list_item", rich_text(text)) 
 
 
+def callout(text: str, emoji: str, color: str = "gray_background") -> dict:
+    block = _block("callout", rich_text(text))
+    block["callout"]["icon"] = {"type": "emoji", "emoji": emoji}
+    block["callout"]["color"] = color
+    return block
+
+
+def divider() -> dict:
+    return {"object": "block", "type": "divider", "divider": {}}
+
+
+def table_of_contents() -> dict:
+    return {"object": "block", "type": "table_of_contents", "table_of_contents": {}}
+
+
+def toggle(title: str, children: list[dict]) -> dict:
+    block = _block("toggle", rich_text(title))
+    if children:
+        block["toggle"]["children"] = children
+    return block
+
+
+def section_toggles(title: str, points: list[str]) -> list[dict]:
+    """소주제 하나를 토글로 만든다. 항목이 100개를 넘으면 토글을 나눈다."""
+    points = [p for p in points if p.strip()]
+    groups = [
+        points[i:i + TOGGLE_CHILD_LIMIT] for i in range(0, len(points), TOGGLE_CHILD_LIMIT)
+    ] or [[]]
+    return [
+        toggle(title if n == 1 else f"{title} ({n})", [bullet(p) for p in group])
+        for n, group in enumerate(groups, start=1)
+    ]
+
+
 def term_bullet(term: str, definition: str) -> dict:
     return _block(
         "bulleted_list_item",
@@ -77,32 +114,76 @@ def code_blocks(text: str) -> list[dict]:
     ]
 
 
-def build_note_blocks(overview: str, sections: list[dict], terms: list[dict], tables: list[tuple[int, str]] | None = None) -> list[dict]:
-    """요약 결과를 Notion 블록 목록으로 바꿈"""
+def count_blocks(block: dict) -> int:
+    children = block[block["type"]].get("children", [])
+    return 1 + sum(count_blocks(c) for c in children)
+
+
+def batch_blocks(
+    blocks: list[dict],
+    max_top: int = BLOCKS_PER_REQUEST,
+    budget: int = REQUEST_BLOCK_BUDGET,
+) -> list[list[dict]]:
+    """최상위 블록을 요청 단위로 묶음. 자식이 딸린 블록은 쪼개지 않는다."""
+    batches: list[list[dict]] = []
+    current: list[dict] = []
+    total = 0
+    for block in blocks:
+        size = count_blocks(block)
+        if current and (len(current) >= max_top or total + size > budget):
+            batches.append(current)
+            current, total = [], 0
+        current.append(block)
+        total += size
+    if current:
+        batches.append(current)
+    return batches
+
+
+def _join_with_dividers(parts: list[list[dict]]) -> list[dict]:
     blocks: list[dict] = []
+    for i, part in enumerate(parts):
+        if i:
+            blocks.append(divider())
+        blocks.extend(part)
+    return blocks
+
+
+def build_note_blocks(
+    overview: str, 
+    sections: list[dict],
+    terms: list[dict], 
+    tables: list[tuple[int, str]] | None = None
+) -> list[dict]:
+    """요약 결과를 Notion 블록 목록으로 바꿈. 영역 사이에는 구분선이 들어감"""
+    parts: list[list[dict]] = [
+        [callout(WARNING_TEXT, "⚠️", "yellow_background"), table_of_contents()]
+    ]
 
     if overview.strip():
-        blocks.append(heading("전체 요약"))
-        blocks.append(paragraph(overview))
-
+        parts.append([callout(overview, "💡", "blue_background")])
+    
     if sections:
-        blocks.append(heading("목차별 핵심"))
+        part = [heading("목차별 핵심")]
         for section in sections:
-            blocks.append(heading(section.get("title", "").strip() or "(제목 없음)", level=3))
-            for point in section.get("points", []):
-                if point.strip():
-                    blocks.append(bullet(point))
+            title = section.get("title", "").strip() or "(제목 없음)"
+            part.extend(section_toggles(title, section.get("points", [])))
+        parts.append(part)
+
+    term_blocks = [
+        term_bullet(item["term"].strip(), item.get("definition", "").strip())
+        for item in terms
+        if item.get("term", "").strip()
+    ]
 
     if terms: 
-        blocks.append(heading("주요 용어"))
-        for item in terms:
-            term = item.get("term", "").strip()
-            if term:
-                blocks.append(term_bullet(term, item.get("definition", "").strip()))
+        parts.append([heading("주요 용어"), *term_blocks])
 
     if tables:
-        blocks.append(heading("원문 표 (숫자는 원문 기준)"))
+        part = [heading("원문 표 (숫자는 원문 기준)")]
         for no, text in tables:
-            blocks.append(paragraph(f"{no}쪽"))
-            blocks.extend(code_blocks(text))
-    return blocks
+            part.append(paragraph(f"{no}쪽"))
+            part.extend(code_blocks(text))
+        parts.append(part)
+
+    return _join_with_dividers(parts)

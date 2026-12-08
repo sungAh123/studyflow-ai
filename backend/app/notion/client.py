@@ -1,10 +1,9 @@
 import logging
 import time
-from itertools import batched
 
 import httpx
 
-from .blocks import BLOCKS_PER_REQUEST
+from .blocks import BLOCKS_PER_REQUEST, batch_blocks
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -187,7 +186,7 @@ class NotionClient:
     def create_page(self, parent_page_id: str, title: str, children: list[dict] | None = None) -> dict:
         """블록이 100개를 넘으면 첫 100개로 만들고 나머지는 이어서 추가한다.
         이어 붙이다 실패하면 반쯤 만들어진 페이지는 보관 처리하고 오류를 그대로 올린다."""
-        chunks = [list(c) for c in batched(children or  [], BLOCKS_PER_REQUEST)]
+        chunks = batch_blocks(children or [])
         body = {
             "parent": {"page_id": parent_page_id},
             "properties": _title_prop(title),
@@ -217,8 +216,8 @@ class NotionClient:
         self._request("PATCH", f"/blocks/{block_id}/children", json={"children": blocks})
 
     def append_blocks(self, block_id: str, blocks: list[dict]) -> None:
-        for chunk in batched(blocks, BLOCKS_PER_REQUEST):
-            self._append(block_id, list(chunk))
+        for chunk in batch_blocks(blocks):
+            self._append(block_id, chunk)
 
     def clear_children(self, block_id: str) -> None:
         """페이지 안의 블록을 모두 지운다(갱신용). 블록 하나당 요청 1번이라 개수에 비해 느리다."""
