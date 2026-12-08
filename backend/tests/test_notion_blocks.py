@@ -6,6 +6,7 @@ from app.notion.blocks import (
     note_title,
     rich_text,
     split_text,
+    code_blocks,
 )
 
 
@@ -111,3 +112,12 @@ def test_blank_points_are_skipped_and_missing_title_gets_default():
 )
 def test_note_title(filename, expected):
     assert note_title(filename) == expected
+
+
+def test_table_original_is_appended_as_code_blocks():
+    blocks = build_note_blocks("요약", [], [], [(1, "가" * 4500)])
+    types = [b["type"] for b in blocks]
+    assert types == ["heading_2", "paragraph", "heading_2", "paragraph", "code", "code", "code"]
+
+def test_no_tables_means_no_table_section():
+    assert all(b["type"] != "code" for b in build_note_blocks("요약", [], [], []))
