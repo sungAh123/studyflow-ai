@@ -194,13 +194,57 @@ def _row(cells: list[list[dict]]) -> dict:
     }
 
 
+
+def deduplicate_terms(
+    terms: list[tuple[str, str]]
+) -> list[tuple[str, str]]:
+    """중복되거나 내용이 없는 용어를 제거한다."""
+    result = []
+    seen: set[str] = set()
+
+    for term, definition in terms:
+        term = (term or "").strip()
+        definition = (definition or "").strip()
+
+        if not term or not definition:
+            continue
+
+        key = term.casefold()
+
+        if key in seen:
+            continue
+
+        seen.add(key)
+        result.append((term, definition))
+
+    return result
+
+
+
 def term_table(terms: list[tuple[str, str]]) -> list[dict]:
-    """(용어, 설명) 목록을 2월 표로. 99개를 넘으면 표를 여러 개로 나눈다."""
+    """(용어, 설명) 목록을 2열 표로 변환한다.
+    99개를 넘으면 표를 여러 개로 나눈다.
+    """
+    terms = deduplicate_terms(terms)
+
     tables = []
+
     for i in range(0, len(terms), TABLE_ROW_LIMIT):
-        rows = [_row([rich_text("용어", bold=True), rich_text("설명", bold=True)])]
+        rows = [
+            _row([
+                rich_text("용어", bold=True),
+                rich_text("설명", bold=True),
+            ])
+        ]
+
         for term, definition in terms[i:i + TABLE_ROW_LIMIT]:
-            rows.append(_row([rich_text(term, bold=True), rich_text(definition or "-")]))
+            rows.append(
+                _row([
+                    rich_text(term, bold=True),
+                    rich_text(definition),
+                ])
+            )
+
         tables.append(
             {
                 "object": "block",
@@ -213,18 +257,27 @@ def term_table(terms: list[tuple[str, str]]) -> list[dict]:
                 },
             }
         )
+
     return tables
 
 
+
 def review_todos(sections: list[dict]) -> list[dict]:
-    """소주제 제목을 체크박스로. 중복과 빈 제목은 뺌."""
+    """소주제 제목을 체크박스로 변환한다. 중복과 빈 제목은 제외한다."""
     seen: set[str] = set()
     blocks = []
+
     for section in sections:
-        title = section.get("title", "").strip()
-        if title and title not in seen:
-            seen.add(title)
-            block = _block("to_do", rich_text(title))
-            block["to_do"]["checked"] = False
-            blocks.append(block)
+        title = (section.get("title") or "").strip()
+        key = title.casefold()
+
+        if not title or key in seen:
+            continue
+
+        seen.add(key)
+
+        block = _block("to_do", rich_text(title))
+        block["to_do"]["checked"] = False
+        blocks.append(block)
+
     return blocks
