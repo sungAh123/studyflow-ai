@@ -10,7 +10,6 @@ export default function LoingPage() {
     <main className="login-screen">
       <section className="login-card">
         <a className="brand login-brand" href="/" aria-label="StudyFlow AI">
-          <span className="brand-mark">S</span>
           <span>studyflow<span className="brand-accent">.</span></span>
         </a>
         <div className="login-illustration" aria-hidden="true">✦</div>
