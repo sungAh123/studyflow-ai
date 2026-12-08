@@ -32,6 +32,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
   const [subjectId, setSubjectId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [detail, setDetail] = useState<DocumentDetail | null>(null);
+  const modalCloseButton = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
   const [summary, setSummary] = useState<SummaryResult | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -197,6 +198,26 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
     }
   };
 
+  useEffect(() => {
+    if (!detail && !summary) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDetail(null);
+        setSummary(null);
+      }
+    };
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    modalCloseButton.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+      previousFocus?.focus();
+    };
+  }, [detail, summary]);
+
   return (
     <section className="page-content">
       <div className="page-heading">
@@ -317,26 +338,34 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
                   </div>
                   <div className="document-actions">
                     {!busy && document.page_count !== null && (
-                      <>
-                        <button className="button button-secondary button-small" onClick={() => view(document.id)}>텍스트 보기</button>
-                        <button className="button button-primary button-small" onClick={() => summarize(document.id)}>
-                          {document.status === "done" ? "다시 요약" : "요약하기"}
-                        </button>
-                      </>
+                      <button
+                        className="button button-primary button-small"
+                        onClick={() => document.status === "done" ? viewSummary(document.id) : summarize(document.id)}
+                      >
+                        {document.status === "done" ? "요약 보기" : "요약하기"}
+                      </button>
                     )}
-                    {!busy && <button className="button button-quiet button-small" onClick={() => reextract(document.id)}>다시 추출</button>}
                     {document.status === "summarizing" && (
-                      <button className="button button-quiet button-small" onClick={() => cancelSummary(document.id)}>요약 중지</button>
+                      <button className="button button-secondary button-small" onClick={() => cancelSummary(document.id)}>요약 중지</button>
                     )}
-                    {document.status === "done" && (
-                      <>
-                        <button className="button button-secondary button-small" onClick={() => viewSummary(document.id)}>요약 보기</button>
-                        <button className="button button-quiet button-small" onClick={() => saveToNotion(document.id)} disabled={savingId !== null}>
-                          {savingId === document.id ? "저장 중..." : "Notion 저장"}
-                        </button>
-                      </>
-                    )}
-                    <button className="button button-danger-quiet button-small" onClick={() => remove(document.id)} disabled={busy}>삭제</button>
+                    <details className="document-more">
+                      <summary className="button button-secondary button-small">작업 더보기 <span aria-hidden="true">⌄</span></summary>
+                      <div className="document-more-menu">
+                        {!busy && document.page_count !== null && (
+                          <button onClick={() => view(document.id)}>추출 텍스트 보기</button>
+                        )}
+                        {!busy && document.status === "done" && (
+                          <>
+                            <button onClick={() => summarize(document.id)}>다시 요약하기</button>
+                            <button onClick={() => saveToNotion(document.id)} disabled={savingId !== null}>
+                              {savingId === document.id ? "Notion 저장 중..." : "Notion에 저장"}
+                            </button>
+                          </>
+                        )}
+                        {!busy && <button onClick={() => reextract(document.id)}>다시 추출하기</button>}
+                        <button className="document-delete-action" onClick={() => remove(document.id)} disabled={busy}>자료 삭제</button>
+                      </div>
+                    </details>
                   </div>
                 </article>
               );
@@ -371,53 +400,78 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
         )}
       </section>
 
-      {detail && (
-        <section className="panel result-panel">
-          <div className="panel-heading">
-            <div><p className="eyebrow">EXTRACTED CONTENT</p><h2>{detail.filename}</h2></div>
-            <button className="button button-secondary button-small" onClick={() => setDetail(null)}>닫기</button>
-          </div>
-          <div className="text-pages">
-            {detail.pages_text?.map((text, index) => (
-              <article className="text-page" key={index}>
-                <h3>{index + 1}페이지{detail.table_pages?.includes(index + 1) ? " · 표 포함" : ""}</h3>
-                <pre>{text || "(추출된 텍스트가 없습니다)"}</pre>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {summary && (
-        <section className="panel result-panel summary-panel">
-          <div className="panel-heading">
-            <div><p className="eyebrow">AI STUDY NOTES</p><h2>AI 요약</h2></div>
-            <button className="button button-secondary button-small" onClick={() => setSummary(null)}>닫기</button>
-          </div>
-          <div className="alert alert-warning">AI 요약은 부정확할 수 있습니다. 숫자와 표는 반드시 원문과 확인하세요.</div>
-          <div className="summary-content">
-            <section><h3>전체 요약</h3><p>{summary.overview}</p></section>
-            <section>
-              <h3>목차별 핵심</h3>
-              <div className="summary-sections">
-                {summary.sections.map((item, index) => (
-                  <article className="summary-section" key={index}>
-                    <h4>{item.title}</h4>
-                    <ul>{item.points.map((point, pointIndex) => <li key={pointIndex}>{point}</li>)}</ul>
-                  </article>
-                ))}
+      {(detail || summary) && (
+        <div
+          className="content-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setDetail(null);
+              setSummary(null);
+            }
+          }}
+        >
+          <section
+            className="content-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="document-modal-title"
+          >
+            <header className="content-modal-header">
+              <div>
+                <p className="eyebrow">{detail ? "EXTRACTED CONTENT" : "AI STUDY NOTES"}</p>
+                <h2 id="document-modal-title">{detail ? detail.filename : "AI 요약"}</h2>
               </div>
-            </section>
-            <section>
-              <h3>주요 용어</h3>
-              <dl className="term-list">
-                {summary.terms.map((term, index) => (
-                  <div key={index}><dt>{term.term}</dt><dd>{term.definition}</dd></div>
-                ))}
-              </dl>
-            </section>
-          </div>
-        </section>
+              <button
+                ref={modalCloseButton}
+                className="modal-close"
+                type="button"
+                aria-label="창 닫기"
+                onClick={() => { setDetail(null); setSummary(null); }}
+              >
+                ×
+              </button>
+            </header>
+            <div className="content-modal-body">
+              {detail && (
+                <div className="text-pages">
+                  {detail.pages_text?.length ? detail.pages_text.map((text, index) => (
+                    <article className="text-page" key={index}>
+                      <h3>{index + 1}페이지{detail.table_pages?.includes(index + 1) ? " · 표 포함" : ""}</h3>
+                      <pre>{text || "(추출된 텍스트가 없습니다)"}</pre>
+                    </article>
+                  )) : <p className="modal-empty">표시할 추출 텍스트가 없습니다.</p>}
+                </div>
+              )}
+              {summary && (
+                <>
+                  <div className="alert alert-warning">AI 요약은 부정확할 수 있습니다. 숫자와 표는 반드시 원문과 확인하세요.</div>
+                  <div className="summary-content">
+                    <section><h3>전체 요약</h3><p>{summary.overview}</p></section>
+                    <section>
+                      <h3>목차별 핵심</h3>
+                      <div className="summary-sections">
+                        {summary.sections.map((item, index) => (
+                          <article className="summary-section" key={index}>
+                            <h4>{item.title}</h4>
+                            <ul>{item.points.map((point, pointIndex) => <li key={pointIndex}>{point}</li>)}</ul>
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+                    <section>
+                      <h3>주요 용어</h3>
+                      <dl className="term-list">
+                        {summary.terms.map((term, index) => (
+                          <div key={index}><dt>{term.term}</dt><dd>{term.definition}</dd></div>
+                        ))}
+                      </dl>
+                    </section>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+        </div>
       )}
     </section>
   );

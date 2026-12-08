@@ -167,8 +167,12 @@ export default function TimetablePage({ onUnauthorized }: Props) {
       end: minutes(item.end_time),
     }))
     .filter((item) => item.end > item.start);
-  const minHour = validItems.length ? Math.max(0, Math.min(8, Math.floor(Math.min(...validItems.map((item) => item.start)) / 60))) : 8;
-  const maxHour = validItems.length ? Math.min(24, Math.max(20, Math.ceil(Math.max(...validItems.map((item) => item.end)) / 60))) : 20;
+  const minHour = validItems.length
+    ? Math.max(0, Math.floor(Math.min(...validItems.map((item) => item.start)) / 60) - 1)
+    : 8;
+  const maxHour = validItems.length
+    ? Math.min(24, Math.ceil(Math.max(...validItems.map((item) => item.end)) / 60) + 1)
+    : 20;
   const hours = Array.from({ length: maxHour - minHour }, (_, index) => minHour + index);
   const gridHeight = hours.length * 64;
 
