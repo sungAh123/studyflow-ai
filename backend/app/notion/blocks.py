@@ -45,8 +45,8 @@ def heading(text: str, level: int = 2) -> dict:
     return _block(f"heading_{level}", rich_text(text))
 
 
-def paragraph(text: str) -> dict:
-    return _block("paragraph", rich_text(text))
+def paragraph(text: str, bold: bool = False) -> dict:
+    return _block("paragraph", rich_text(text, bold=bold))
 
 
 def bullet(text: str) -> dict:
@@ -76,15 +76,17 @@ def toggle(title: str, children: list[dict]) -> dict:
 
 
 def section_toggles(title: str, points: list[str]) -> list[dict]:
-    """소주제 하나를 토글로 만든다. 항목이 100개를 넘으면 토글을 나눈다."""
-    points = [p for p in points if p.strip()]
-    groups = [
-        points[i:i + TOGGLE_CHILD_LIMIT] for i in range(0, len(points), TOGGLE_CHILD_LIMIT)
-    ] or [[]]
-    return [
-        toggle(title if n == 1 else f"{title} ({n})", [bullet(p) for p in group])
-        for n, group in enumerate(groups, start=1)
+    """목차를 제목, 설명, 핵심 내용으로 구성한다."""
+    blocks = [
+        paragraph(title, bold=True),
     ]
+
+    for point in points:
+        point = point.strip()
+        if point:
+            blocks.append(bullet(point))
+
+    return blocks
 
 
 def note_title(filename: str) -> str:
@@ -157,6 +159,7 @@ def build_note_blocks(
     if overview.strip():
         parts.append([callout(overview, "💡", "blue_background")])
     
+    
     if sections:
         part = [heading("📚 목차별 핵심 내용", level=1)]
 
@@ -164,11 +167,15 @@ def build_note_blocks(
             title = section.get("title", "").strip() or "(제목 없음)"
             numbered_title = f"{index:02d}. {title}"
 
+            if index > 1:
+                part.append(divider())
+
             part.extend(
                 section_toggles(numbered_title, section.get("points", []))
             )
 
         parts.append(part)
+
 
     pairs = [
         (item.get("term", "").strip(), item.get("definition", "").strip())
