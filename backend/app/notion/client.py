@@ -48,6 +48,22 @@ def _page_title(page: dict) -> str:
     return "(제목 없음)"
 
 
+def _page_parent_id(page: dict) -> str | None:
+    parent = page.get("parent") or {}
+    if parent.get("type") == "page_id":
+        return parent.get("page_id")
+    return None
+
+
+def _page_summary(page: dict) -> dict:
+    return {
+        "id": page["id"],
+        "title": _page_title(page),
+        "url": page.get("url", ""),
+        "parent_page_id": _page_parent_id(page),
+    }
+
+
 class NotionClient:
     def __init__(self, token: str, timeout: float = 30, transport: httpx.BaseTransport | None = None):
         self._http = httpx.Client(
@@ -132,8 +148,8 @@ class NotionClient:
         return self._request("GET", "/users/me")
 
     def search_pages(self, query: str = "", limit: int = 50) -> list[dict]:
-        """통합이 접근할 수 있는(=사용자가 공유한) 페이지 목록. 최근 수정 순."""
-        results: list[dict] = []
+        """페이지 검색 결과와 목록에 없는 상위 페이지를 반환한다."""
+        results: dict[str, dict] = {}
         cursor: str | None = None
         while len(results) < limit:
             body: dict = {
@@ -149,17 +165,34 @@ class NotionClient:
             for page in data.get("results", []):
                 if page.get("archived") or page.get("in_trash"):
                     continue
-                results.append(
-                    {
-                        "id": page["id"], 
-                        "title": _page_title(page), 
-                        "url":page.get("url", "")
-                    }
-                )
+                results.setdefault(page["id"], page)
             if not data.get("has_more"):
                 break
             cursor = data.get("next_cursor")
-        return results[:limit]
+
+        pending = []
+        for page in results.values():
+            parent_id = _page_parent_id(page)
+            if parent_id is not None:
+                pending.append(parent_id)
+        looked_up: set[str] = set()
+        while pending:
+            page_id = pending.pop()
+            if page_id in results or page_id in looked_up:
+                continue
+            looked_up.add(page_id)
+            try:
+                page = self.get_page(page_id)
+            except NotionNotFoundError:
+                continue
+            if page.get("archived") or page.get("in_trash"):
+                continue
+            results[page_id] = page
+            parent_id = _page_parent_id(page)
+            if parent_id is not None:
+                pending.append(parent_id)
+
+        return [_page_summary(page) for page in results.values()]
 
     # --- page ---
 

@@ -155,6 +155,11 @@ class FakeNotion:
             "url": page["url"],
             "archived": page["archived"],
             "in_trash": False,
+            "parent": (
+                {"type": "page_id", "page_id": page["parent_id"]}
+                if page["parent_id"]
+                else {"type": "workspace"}
+            ),
             "properties": {
                 "title": {"type": "title", "title": [{"plain_text": page["title"]}]}
             },

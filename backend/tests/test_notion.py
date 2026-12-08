@@ -115,6 +115,27 @@ def test_list_pages_filters_and_hides_deleted(client, fake_notion):
     assert [p["title"] for p in found] == ["운영체제 정리"]
 
 
+def test_list_pages_includes_real_parent_ids_and_search_ancestors(client, fake_notion):
+    root = fake_notion.add_page("강의 노트")
+    subject = fake_notion.add_page("운영체제", parent_id=root)
+    child = fake_notion.add_page("운영체제 1주차", parent_id=subject)
+
+    all_pages = client.get("/api/notion/pages").json()
+    assert {page["id"]: page["parent_page_id"] for page in all_pages} == {
+        root: None,
+        subject: root,
+        child: subject,
+    }
+    assert not any(path in {f"/v1/pages/{root}", f"/v1/pages/{subject}"} for _, path in fake_notion.requests)
+
+    matches = client.get("/api/notion/pages", params={"query": "1주차"}).json()
+    assert {page["id"]: page["parent_page_id"] for page in matches} == {
+        child: subject,
+        subject: root,
+        root: None,
+    }
+
+
 def test_list_pages_with_invalid_token_returns_401(client, fake_notion):
     fake_notion.token_valid = False
 

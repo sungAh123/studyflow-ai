@@ -230,10 +230,15 @@ def test_find_page_returns_none_on_404_but_raises_on_401():
             c.find_page("p")
 
 
-def search_page(page_id, title, **extra):
+def search_page(page_id, title, parent_id=None, **extra):
     return {
         "id": page_id,
         "url": f"https://notion.so/{page_id}",
+        "parent": (
+            {"type": "page_id", "page_id": parent_id}
+            if parent_id
+            else {"type": "workspace"}
+        ),
         "properties": {"Name": {"type": "title", "title": [{"plain_text": title}]}},
         **extra,
     }
@@ -259,8 +264,8 @@ def test_search_pages_paginates_skips_trashed_and_names_untitled():
         pages = c.search_pages("운영")
 
     assert pages == [
-        {"id": "a", "title": "첫째", "url": "https://notion.so/a"},
-        {"id": "c", "title": "(제목 없음)", "url": "https://notion.so/c"},
+        {"id": "a", "title": "첫째", "url": "https://notion.so/a", "parent_page_id": None},
+        {"id": "c", "title": "(제목 없음)", "url": "https://notion.so/c", "parent_page_id": None},
     ]
     assert bodies[0]["query"] == "운영"
     assert bodies[0]["filter"] == {"property": "object", "value": "page"}
@@ -279,6 +284,37 @@ def test_search_pages_omits_empty_query_and_respects_limit():
 
     assert len(pages) == 2
     assert "query" not in seen
+
+
+def test_search_pages_fetches_missing_ancestors_once():
+    requests = []
+
+    def handler(request):
+        requests.append((request.method, request.url.path))
+        if request.url.path == "/v1/search":
+            return reply({
+                "results": [search_page("leaf", "Leaf", parent_id="middle")],
+                "has_more": False,
+            })
+        if request.url.path == "/v1/pages/middle":
+            return reply(search_page("middle", "Middle", parent_id="root"))
+        if request.url.path == "/v1/pages/root":
+            return reply(search_page("root", "Root"))
+        return reply({"code": "object_not_found"}, 404)
+
+    with make_client(handler) as c:
+        pages = c.search_pages("Leaf")
+
+    assert pages == [
+        {"id": "leaf", "title": "Leaf", "url": "https://notion.so/leaf", "parent_page_id": "middle"},
+        {"id": "middle", "title": "Middle", "url": "https://notion.so/middle", "parent_page_id": "root"},
+        {"id": "root", "title": "Root", "url": "https://notion.so/root", "parent_page_id": None},
+    ]
+    assert requests == [
+        ("POST", "/v1/search"),
+        ("GET", "/v1/pages/middle"),
+        ("GET", "/v1/pages/root"),
+    ]
 
 
 def test_clear_children_lists_everything_before_deleting():

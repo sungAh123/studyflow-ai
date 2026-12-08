@@ -5,6 +5,7 @@ class PageOut(BaseModel):
     id: str
     title: str
     url: str | None = None
+    parent_page_id: str | None = None
 
 
 class ConnectionStatus(BaseModel):
