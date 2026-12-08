@@ -65,7 +65,7 @@ export default function App() {
         {tab === "timetable" && <TimetablePage onUnauthorized={onUnauthorized} />}
         {tab === "documents" && <DocumentsPage onUnauthorized={onUnauthorized} />}
         {tab === "notion" && <NotionPage onUnauthorized={onUnauthorized} />}
-        <footer className="app-footer">오늘의 작은 집중이 내일의 성장을 만듭니다.</footer>
+        <footer className="app-footer">StudyFlow AI © 2026</footer>
       </main>
     </div>
   );
