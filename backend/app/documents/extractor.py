@@ -76,7 +76,7 @@ def extract_pages(path: str) -> tuple[list[str], list[int]]:
         if i < len(layout_pages) and _looks_like_table(layout_pages[i]):
             # 표는 열 위치가 중요하므로 레이아웃 결과를 쓰되, 불필요한 공백은 줄인다
             text = re.sub(r" {3,}", "  ", layout_pages[i])
-            table_pages.append(text.strip())
+            table_pages.append(i + 1)
         pages.append(text.strip())
     
     if sum(len(p) for p in pages) < MIN_TEXT_CHARS:
