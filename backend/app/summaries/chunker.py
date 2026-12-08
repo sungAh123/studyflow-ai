@@ -9,7 +9,7 @@ def make_chunks(pages: list[str], limit: int, table_pages: set[int] | None = Non
             continue
         label = f"[{no}쪽 · 표]" if no in table_pages else f"[{no}쪽]"
         for i in range(0, len(text), limit):
-            part = f"[{label}]\n{text[i:i + limit]}"
+            part = f"{label}\n{text[i:i + limit]}"
             if buf and size + len(part) > limit:
                 chunks.append("\n\n".join(buf))
                 buf, size = [], 0

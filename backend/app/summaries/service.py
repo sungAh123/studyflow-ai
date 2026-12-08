@@ -64,7 +64,7 @@ def summarize_pages(
     pages: list[str],
     on_progress: Callable[[int, int], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
-    table_pages=None
+    table_pages: list[int] | None = None,
 ) -> dict:
     chunks = make_chunks(pages, config.CHUNK_CHARS, set(table_pages or []))
     if not chunks:
