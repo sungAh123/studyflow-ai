@@ -18,3 +18,4 @@ class DocumentOut(BaseModel):
 
 class DocumentDetail(DocumentOut):
     pages_text: list[str] | None = None
+    table_pages: list[int] | None = None
