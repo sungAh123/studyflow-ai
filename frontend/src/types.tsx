@@ -19,6 +19,13 @@ export interface Subject {
   id: number;
   name: string;
   notion_page_id: string | null;
+  timetable_count?: number;
+  document_count?: number;
+}
+
+export interface SubjectDeleteResult {
+  moved_documents: number;
+  deleted_documents: number;
 }
 
 export interface Timetable {

@@ -38,13 +38,6 @@ export default function App() {
           <span>studyflow<span className="brand-accent">.</span></span>
         </a>
         <div className="account">
-          <div className="account-avatar" aria-hidden="true">
-            {(user.name ?? user.email ?? "U").slice(0, 1).toUpperCase()}
-          </div>
-          <div className="account-details">
-            <span className="account-name">{user.name ?? user.email ?? "사용자"}</span>
-            {user.workspace_name && <span className="account-workspace">{user.workspace_name}</span>}
-          </div>
           <button className="button button-quiet" onClick={logout}>로그아웃</button>
         </div>
       </header>

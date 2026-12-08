@@ -1,17 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type CSSProperties, type SyntheticEvent } from "react";
 import { api, ApiError } from "./api";
-import type { Day, Subject, Timetable, TimetableForm } from "./types";
+import type { Day, Subject, SubjectDeleteResult, Timetable, TimetableForm } from "./types";
 
 const DAYS: Day[] = ["월", "화", "수", "목", "금", "토", "일"];
-const COLORS = [
-  { fill: "#e9efff", text: "#3659ad", edge: "#7894e5" },
-  { fill: "#e4f5ef", text: "#24785b", edge: "#53b490" },
-  { fill: "#fff1df", text: "#a66b19", edge: "#e9b65e" },
-  { fill: "#f4eafd", text: "#8052a5", edge: "#b18bd2" },
-  { fill: "#ffe9e8", text: "#ad514e", edge: "#e18b86" },
-  { fill: "#e4f3f6", text: "#397785", edge: "#73b7c3" },
-  { fill: "#fce9f2", text: "#a04b77", edge: "#d880a8" },
-];
 const EMPTY: TimetableForm = {
   subject_name: "",
   day: "월",
@@ -29,7 +20,6 @@ interface PositionedClass extends Timetable {
   end: number;
   lane: number;
   laneCount: number;
-  color: (typeof COLORS)[number];
 }
 
 const minutes = (time: string) => {
@@ -43,6 +33,10 @@ export default function TimetablePage({ onUnauthorized }: Props) {
   const [form, setForm] = useState<TimetableForm>(EMPTY);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [subjectToDelete, setSubjectToDelete] = useState<Subject | null>(null);
+  const [moveDocumentsTo, setMoveDocumentsTo] = useState("");
+  const [deletingSubject, setDeletingSubject] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const handleError = (e: unknown) => {
     if (e instanceof ApiError && e.status === 401) {
@@ -70,7 +64,6 @@ export default function TimetablePage({ onUnauthorized }: Props) {
   }, []);
 
   const subjectName = (id: number) => subjects.find((subject) => subject.id === id)?.name ?? "";
-  const subjectColor = (id: number) => COLORS[(Math.abs(id) - 1) % COLORS.length];
   const startEdit = (item: Timetable) => {
     setEditingId(item.id);
     setForm({
@@ -121,6 +114,47 @@ export default function TimetablePage({ onUnauthorized }: Props) {
     }
   };
 
+  const confirmDeleteSubject = async () => {
+    if (!subjectToDelete) return;
+    setError("");
+    setNotice("");
+    setDeletingSubject(true);
+    try {
+      const query = moveDocumentsTo
+        ? `?move_to=${encodeURIComponent(moveDocumentsTo)}`
+        : "";
+      const result = await api<SubjectDeleteResult>(
+        `/subjects/${subjectToDelete.id}${query}`,
+        { method: "DELETE" },
+      );
+      if (editingId !== null && timetables.some(
+        (item) => item.id === editingId && item.subject_id === subjectToDelete.id,
+      )) {
+        cancelEdit();
+      }
+      setSubjectToDelete(null);
+      setMoveDocumentsTo("");
+      setNotice(
+        result.moved_documents > 0
+          ? `${subjectToDelete.name} 과목을 삭제하고 자료 ${result.moved_documents}개를 다른 과목으로 옮겼습니다.`
+          : result.deleted_documents > 0
+            ? `${subjectToDelete.name} 과목과 자료 ${result.deleted_documents}개를 삭제했습니다.`
+            : `${subjectToDelete.name} 과목을 삭제했습니다.`,
+      );
+      await load();
+    } catch (e) {
+      handleError(e);
+    } finally {
+      setDeletingSubject(false);
+    }
+  };
+
+  const openDeleteSubject = (subject: Subject) => {
+    setError("");
+    setMoveDocumentsTo("");
+    setSubjectToDelete(subject);
+  };
+
   const set = (key: keyof TimetableForm) =>
     (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       setForm({ ...form, [key]: e.target.value });
@@ -131,7 +165,6 @@ export default function TimetablePage({ onUnauthorized }: Props) {
       name: subjectName(item.subject_id) || "과목",
       start: minutes(item.start_time),
       end: minutes(item.end_time),
-      color: subjectColor(item.subject_id),
     }))
     .filter((item) => item.end > item.start);
   const minHour = validItems.length ? Math.max(0, Math.min(8, Math.floor(Math.min(...validItems.map((item) => item.start)) / 60))) : 8;
@@ -144,18 +177,18 @@ export default function TimetablePage({ onUnauthorized }: Props) {
       <div className="page-heading">
         <div>
           <p className="eyebrow">MY LEARNING SPACE</p>
-          <h1>이번 주 시간표</h1>
-          <p className="page-description">한 주의 수업을 한눈에 보고, 여유 있게 계획해 보세요.</p>
+          <h1>시간표</h1>
+          <p className="page-description">수업 일정을 한눈에 보고, 여유 있게 계획해 보세요.</p>
         </div>
-        <div className="heading-summary"><span className="summary-dot" />이번 학기 <strong>{subjects.length}개 과목</strong></div>
       </div>
 
       {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {notice && <div className="alert alert-success" role="status">{notice}</div>}
 
       <section className="panel timetable-panel" aria-label="주간 시간표">
         <div className="panel-heading">
           <div>
-            <h2>주간 일정</h2>
+            <h2>현재 시간표</h2>
             <p>요일별 수업 시간</p>
           </div>
           <span className="soft-badge">{timetables.length}개 수업</span>
@@ -203,9 +236,6 @@ export default function TimetablePage({ onUnauthorized }: Props) {
                         height: Math.max(42, (item.end - item.start) / 60 * 64 - 6),
                         left: `calc(${item.lane * (100 / item.laneCount)}% + 3px)`,
                         width: `calc(${100 / item.laneCount}% - 6px)`,
-                        backgroundColor: item.color.fill,
-                        borderLeftColor: item.color.edge,
-                        color: item.color.text,
                       };
                       return (
                         <article className="class-block" key={item.id} style={blockStyle}>
@@ -224,12 +254,36 @@ export default function TimetablePage({ onUnauthorized }: Props) {
             </div>
           </div>
         )}
-        {subjects.length > 0 && (
-          <div className="subject-legend">
-            {subjects.map((subject) => {
-              const color = subjectColor(subject.id);
-              return <span key={subject.id}><i style={{ backgroundColor: color.edge }} />{subject.name}</span>;
-            })}
+      </section>
+
+      <section className="panel subject-management">
+        <div className="panel-heading">
+          <div>
+            <h2>과목 관리</h2>
+            <p>시간표에 등록되지 않은 과목도 여기서 확인하고 삭제할 수 있어요.</p>
+          </div>
+          <span className="soft-badge">{subjects.length}개 과목</span>
+        </div>
+        {subjects.length === 0 ? (
+          <p className="subject-empty">등록된 과목이 없습니다. 수업을 추가하면 과목이 만들어집니다.</p>
+        ) : (
+          <div className="subject-list">
+            {subjects.map((subject) => (
+              <article className="subject-row" key={subject.id}>
+                <div className="subject-row-icon" aria-hidden="true">▤</div>
+                <div className="subject-row-info">
+                  <strong>{subject.name}</strong>
+                  <span>{subject.timetable_count ?? 0}개 수업 <i>·</i> {subject.document_count ?? 0}개 자료</span>
+                </div>
+                <button
+                  className="button button-danger-quiet button-small"
+                  type="button"
+                  onClick={() => openDeleteSubject(subject)}
+                >
+                  과목 삭제
+                </button>
+              </article>
+            ))}
           </div>
         )}
       </section>
@@ -267,6 +321,51 @@ export default function TimetablePage({ onUnauthorized }: Props) {
           </div>
         </form>
       </section>
+
+      {subjectToDelete && (
+        <div className="modal-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !deletingSubject) setSubjectToDelete(null);
+        }}>
+          <section className="subject-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-subject-title">
+            <div className="dialog-icon" aria-hidden="true">!</div>
+            <h2 id="delete-subject-title">과목을 삭제할까요?</h2>
+            <p><strong>{subjectToDelete.name}</strong> 과목과 여기에 연결된 시간표가 삭제됩니다.</p>
+            {(subjectToDelete.document_count ?? 0) > 0 ? (
+              <>
+                <label className="field dialog-field">
+                  <span>연결된 자료 {subjectToDelete.document_count}개 처리</span>
+                  <select value={moveDocumentsTo} onChange={(event) => setMoveDocumentsTo(event.target.value)}>
+                    <option value="">자료도 함께 삭제</option>
+                    {subjects.filter((subject) => subject.id !== subjectToDelete.id).map((subject) => (
+                      <option key={subject.id} value={subject.id}>{subject.name}(으)로 이동</option>
+                    ))}
+                  </select>
+                </label>
+                {!moveDocumentsTo && (
+                  <p className="dialog-warning">삭제된 자료와 업로드 파일은 복구할 수 없습니다.</p>
+                )}
+              </>
+            ) : (
+              <p className="dialog-warning">이 작업은 되돌릴 수 없습니다.</p>
+            )}
+            {error && <div className="alert alert-error" role="alert">{error}</div>}
+            <div className="dialog-actions">
+              <button className="button button-secondary" type="button" onClick={() => setSubjectToDelete(null)} disabled={deletingSubject}>
+                취소
+              </button>
+              <button className="button button-destructive" type="button" onClick={confirmDeleteSubject} disabled={deletingSubject}>
+                {deletingSubject
+                  ? "처리 중..."
+                  : moveDocumentsTo
+                    ? "자료 이동 후 과목 삭제"
+                    : (subjectToDelete.document_count ?? 0) > 0
+                      ? "과목과 자료 삭제"
+                      : "과목 삭제"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   );
 }

@@ -20,6 +20,7 @@ const STATUS_LABEL: Record<DocStatus, string> = {
 };
 
 const BUSY_STATUSES: DocStatus[] = ["uploaded", "extracting", "summarizing", "cancelling"];
+const PAGE_SIZE = 8;
 
 interface Props {
   onUnauthorized: () => void;
@@ -37,6 +38,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ text: string; url: string | null } | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const handleError = (e: unknown) => {
     if (e instanceof ApiError && e.status === 401) {
@@ -73,6 +75,10 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
     const timer = setTimeout(loadDocuments, 2000);
     return () => clearTimeout(timer);
   }, [inProgress, documents]);
+
+  const pageCount = Math.ceil(documents.length / PAGE_SIZE);
+  const visiblePage = Math.min(currentPage, Math.max(pageCount, 1));
+  const pageDocuments = documents.slice((visiblePage - 1) * PAGE_SIZE, visiblePage * PAGE_SIZE);
 
   const subjectName = (id: number) => subjects.find((subject) => subject.id === id)?.name ?? "과목";
   const chooseFile = (nextFile: File | null) => {
@@ -278,7 +284,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
           </div>
         ) : (
           <div className="document-list">
-            {documents.map((document) => {
+            {pageDocuments.map((document) => {
               const busy = BUSY_STATUSES.includes(document.status);
               const progress = document.progress_total > 0
                 ? Math.round((document.progress_done / document.progress_total) * 100)
@@ -336,6 +342,32 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
               );
             })}
           </div>
+        )}
+        {documents.length > PAGE_SIZE && (
+          <nav className="pagination" aria-label="강의 자료 페이지">
+            <span className="pagination-count">
+              {(visiblePage - 1) * PAGE_SIZE + 1}–{Math.min(visiblePage * PAGE_SIZE, documents.length)} / {documents.length}
+            </span>
+            <div className="pagination-controls">
+              <button
+                className="button button-secondary button-small"
+                type="button"
+                onClick={() => setCurrentPage(Math.max(1, visiblePage - 1))}
+                disabled={visiblePage === 1}
+              >
+                이전
+              </button>
+              <span className="pagination-current">{visiblePage} / {pageCount}</span>
+              <button
+                className="button button-secondary button-small"
+                type="button"
+                onClick={() => setCurrentPage(Math.min(pageCount, visiblePage + 1))}
+                disabled={visiblePage === pageCount}
+              >
+                다음
+              </button>
+            </div>
+          </nav>
         )}
       </section>
 

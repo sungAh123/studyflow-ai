@@ -20,7 +20,6 @@
   --success: #218160;
   --danger: #bd5557;
   --radius: 14px;
-  --shadow: 0 2px 8px rgb(34 42 57 / 3%), 0 12px 32px rgb(34 42 57 / 2%);
 }
 
 * { box-sizing: border-box; }
@@ -78,19 +77,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .brand-accent { color: var(--brand); }
 .account { display: flex; align-items: center; gap: 11px; }
-.account-avatar {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #edeaff;
-  color: var(--brand);
-  font-weight: 700;
-}
-.account-details { display: grid; gap: 2px; min-width: 112px; }
-.account-name { font-size: 12px; font-weight: 700; }
-.account-workspace { color: var(--muted); font-size: 11px; }
 
 .workspace { width: min(1200px, calc(100% - 64px)); margin: 0 auto; }
 .main-nav {
@@ -170,7 +156,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border: 1px solid #eaecf0;
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow);
 }
 .panel + .panel, .library-section { margin-top: 20px; }
 .panel-heading {
@@ -312,21 +297,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   gap: 5px;
   overflow: hidden;
   padding: 8px 7px;
-  border-left: 3px solid;
+  border-left: 3px solid #e9e7fb;
   border-radius: 7px;
+  background: #e9e7fb;
+  color: #5146a4;
   font-size: 10px;
   line-height: 1.35;
-  transition: filter .15s ease;
 }
-.class-block:hover { z-index: 2; filter: saturate(1.12); }
+.class-block:hover { z-index: 2; }
 .class-block strong { overflow: hidden; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .class-block > span { font-size: 9px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .class-actions { display: flex; gap: 7px; margin-top: auto; opacity: .8; }
 .class-actions button { padding: 0; border: 0; background: transparent; color: inherit; font-size: 9px; text-decoration: underline; text-underline-offset: 2px; }
 .class-actions button:hover { opacity: .68; }
-.subject-legend { display: flex; flex-wrap: wrap; gap: 12px 18px; padding: 16px 3px 0; }
-.subject-legend span { display: inline-flex; align-items: center; gap: 6px; color: #6f7683; font-size: 10px; }
-.subject-legend i { width: 7px; height: 7px; border-radius: 3px; }
 .timetable-empty { padding: 35px 10px 38px; }
 
 .timetable-form {
@@ -351,6 +334,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .field input::placeholder, .search-input input::placeholder { color: #adb2bc; }
 .field input:focus, .field select:focus, .search-input input:focus { border-color: #a9a0ed; outline: 3px solid rgb(101 88 211 / 10%); }
 .form-actions { display: flex; gap: 7px; }
+.subject-management { margin-top: 20px; }
+.subject-list { display: grid; gap: 7px; }
+.subject-row { display: flex; min-width: 0; align-items: center; gap: 11px; padding: 10px 11px; border: 1px solid #eef0f3; border-radius: 9px; }
+.subject-row-icon { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; border: 1px solid #e8e9ed; border-radius: 8px; background: #fafbfc; color: #777e8d; font-size: 13px; }
+.subject-row-info { display: grid; min-width: 0; flex: 1; gap: 4px; }
+.subject-row-info strong { overflow: hidden; color: #454c5a; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.subject-row-info span { color: #9298a4; font-size: 9px; }
+.subject-row-info i { padding: 0 3px; color: #c2c5cc; font-style: normal; }
+.subject-empty { margin: 0; padding: 10px 0 3px; color: #9298a4; font-size: 11px; }
+
+.modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: rgb(31 35 46 / 35%); }
+.subject-delete-dialog { width: min(100%, 430px); padding: 25px; border: 1px solid #e7e8ed; border-radius: 14px; background: #fff; }
+.dialog-icon { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 10px; background: #fff0ef; color: #b35353; font-size: 17px; font-weight: 700; }
+.subject-delete-dialog h2 { margin: 15px 0 7px; color: #353b48; font-size: 16px; }
+.subject-delete-dialog > p { margin: 0; color: #747b88; font-size: 11px; line-height: 1.65; }
+.subject-delete-dialog > p strong { color: #424957; }
+.dialog-field { margin-top: 17px; }
+.dialog-warning { margin: 10px 0 0 !important; color: #a55353 !important; font-size: 10px !important; }
+.subject-delete-dialog .alert { margin-top: 13px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 21px; }
+.button-destructive { background: #b84d50; color: #fff; }
+.button-destructive:not(:disabled):hover { background: #a73d40; }
 
 /* Documents */
 .upload-form { display: grid; gap: 15px; }
@@ -412,7 +417,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border: 1px solid #eaecf0;
   border-radius: 12px;
   background: #fff;
-  box-shadow: 0 2px 7px rgb(34 42 57 / 2%);
 }
 .document-main { display: flex; min-width: 0; align-items: center; gap: 12px; }
 .pdf-icon {
@@ -455,6 +459,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .progress-row small { color: #8b83c6; font-size: 9px; }
 .document-error { margin: 0; color: #b45154; font-size: 10px; }
 .document-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 13px; padding-top: 12px; border-top: 1px solid #eef0f3; }
+.pagination-count { color: #858c99; font-size: 10px; font-variant-numeric: tabular-nums; }
+.pagination-controls { display: flex; align-items: center; gap: 9px; }
+.pagination-current { color: #646b79; font-size: 10px; font-variant-numeric: tabular-nums; }
 .empty-state { display: grid; justify-items: center; text-align: center; }
 .empty-state h3 { margin: 12px 0 0; color: #454c5a; font-size: 13px; font-weight: 600; }
 .empty-state p { margin: 6px 0 0; color: #9298a4; font-size: 11px; line-height: 1.6; }
@@ -491,7 +499,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-radius: 12px;
   background: #fff;
   color: #252a33;
-  box-shadow: var(--shadow);
   font: 700 22px/1 "Manrope", sans-serif;
 }
 .connection-panel { padding-bottom: 20px; }
@@ -572,7 +579,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Login */
 .login-screen { display: grid; min-height: 100vh; place-items: center; padding: 24px; background: radial-gradient(ellipse at 50% 25%, #f0efff 0, #f7f7fb 42%, #f7f8fa 100%); }
-.login-card { position: relative; width: min(100%, 430px); padding: 40px; border: 1px solid #ececf3; border-radius: 20px; background: #fff; box-shadow: 0 22px 70px rgb(48 43 107 / 9%); text-align: center; }
+.login-card { position: relative; width: min(100%, 430px); padding: 40px; border: 1px solid #ececf3; border-radius: 20px; background: #fff; text-align: center; }
 .login-brand { justify-content: center; }
 .login-illustration { display: grid; width: 62px; height: 62px; margin: 35px auto 20px; place-items: center; border: 1px solid #e4e0ff; border-radius: 18px; background: #f4f2ff; color: #7e72d8; font-size: 30px; }
 .login-card .eyebrow { margin-bottom: 8px; }
@@ -594,9 +601,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .brand { gap: 8px; font-size: 17px; }
   .brand-mark { width: 29px; height: 29px; }
   .account { gap: 8px; }
-  .account-avatar { width: 29px; height: 29px; font-size: 11px; }
-  .account-details { min-width: 0; max-width: 110px; }
-  .account-name, .account-workspace { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .account .button { min-height: 31px; padding: 0 8px; font-size: 10px; }
   .workspace { width: calc(100% - 32px); }
   .main-nav { gap: 4px; padding: 15px 0 14px; }
@@ -628,6 +632,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .upload-footer { align-items: flex-start; flex-direction: column; }
   .upload-footer .button { width: 100%; }
   .document-card { gap: 12px; padding: 13px; }
+  .subject-delete-dialog { padding: 20px; }
   .document-main { align-items: flex-start; gap: 9px; }
   .pdf-icon { width: 33px; height: 37px; }
   .document-title-row { align-items: flex-start; flex-direction: column; gap: 5px; }
