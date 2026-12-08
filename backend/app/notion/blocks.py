@@ -158,10 +158,16 @@ def build_note_blocks(
         parts.append([callout(overview, "💡", "blue_background")])
     
     if sections:
-        part = [heading("목차별 핵심")]
-        for section in sections:
+        part = [heading("📚 목차별 핵심 내용", level=1)]
+
+        for index, section in enumerate(sections, start=1):
             title = section.get("title", "").strip() or "(제목 없음)"
-            part.extend(section_toggles(title, section.get("points", [])))
+            numbered_title = f"{index:02d}. {title}"
+
+            part.extend(
+                section_toggles(numbered_title, section.get("points", []))
+            )
+
         parts.append(part)
 
     pairs = [
@@ -170,14 +176,20 @@ def build_note_blocks(
     ]
     pairs = [(term, definition) for term, definition in pairs if term]
     if pairs: 
-        parts.append([heading("주요 용어"), *term_table(pairs)])
+        parts.append([
+            heading("📖 주요 용어", level=1),
+            *term_table(pairs)
+        ])
 
     todos = review_todos(sections)
     if todos:
-        parts.append([heading("복습 체크리스트"), *todos])
+        parts.append([
+            heading("✅ 복습 체크리스트", level=1),
+            *todos
+        ])
 
     if tables:
-        part = [heading("원문 표 (숫자는 원문 기준)")]
+        part = [heading("📄 원문 표", level=1)]
         for no, text in tables:
             part.append(paragraph(f"{no}쪽"))
             part.extend(code_blocks(text))
