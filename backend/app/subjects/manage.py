@@ -35,7 +35,7 @@ def delete_subject(
     if subject is None:
         raise LookupError("과목을 찾을 수 없습니다.")
 
-    docs = documents_service.list_in_subject(d, subject.id)
+    docs = documents_service.list_in_subject(db, subject.id)
     if any(documents_service.is_busy(d) for d in docs):
         raise SubjectStateError(
             "처리 중인 자료가 있어 지금은 삭제할 수 없습니다. "
