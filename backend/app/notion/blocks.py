@@ -75,18 +75,18 @@ def toggle(title: str, children: list[dict]) -> dict:
     return block
 
 
+
 def section_toggles(title: str, points: list[str]) -> list[dict]:
-    """목차를 제목, 설명, 핵심 내용으로 구성한다."""
-    blocks = [
-        paragraph(title, bold=True),
-    ]
+    """목차 항목을 접고 펼칠 수 있는 토글 블록으로 구성한다."""
+    children = []
 
     for point in points:
         point = point.strip()
         if point:
-            blocks.append(bullet(point))
+            children.append(bullet(point))
 
-    return blocks
+    return [toggle(title, children)]
+
 
 
 def note_title(filename: str) -> str:
