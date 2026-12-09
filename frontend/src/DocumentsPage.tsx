@@ -282,7 +282,7 @@ export default function DocumentsPage({ onUnauthorized }: Props) {
             <div className="upload-footer">
               <span className="file-hint"><span aria-hidden="true">ⓘ</span> PDF 파일만 업로드할 수 있습니다.</span>
               <button className="button button-primary" type="submit" disabled={!file || !subjectId}>
-                자료 업로드 <span aria-hidden="true">↑</span>
+                자료 업로드
               </button>
             </div>
           </form>

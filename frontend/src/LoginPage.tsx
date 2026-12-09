@@ -3,7 +3,7 @@ const MESSAGES: Record<string, string> = {
     failed: "로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.",
 };
 
-export default function LoingPage() {
+export default function LoginPage() {
     const reason = new URLSearchParams(window.location.search).get("login_error");
 
     return (
@@ -18,7 +18,7 @@ export default function LoingPage() {
         <p className="login-copy">시간표부터 강의 자료 정리까지,<br />나만의 학습 흐름을 한곳에서 관리해요.</p>
         {reason && <p className="alert alert-error">{MESSAGES[reason] ?? "로그인 중 오류가 발생했습니다."}</p>}
         <a className="button button-primary login-button" href="/api/auth/notion/login">
-          Notion으로 시작하기 <span aria-hidden="true">→</span>
+          Notion으로 로그인
         </a>
         <p className="login-note">Notion 계정으로 안전하게 로그인합니다.</p>
       </section>
